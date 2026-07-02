@@ -76,6 +76,27 @@ namespace ConnectHub.API.Migrations
                     b.ToTable("Follows");
                 });
 
+            modelBuilder.Entity("ConnectHub.API.Models.Hashtag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Hashtags");
+                });
+
             modelBuilder.Entity("ConnectHub.API.Models.Like", b =>
                 {
                     b.Property<int>("Id")
@@ -170,6 +191,21 @@ namespace ConnectHub.API.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Posts");
+                });
+
+            modelBuilder.Entity("ConnectHub.API.Models.PostHashtag", b =>
+                {
+                    b.Property<int>("PostId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HashtagId")
+                        .HasColumnType("int");
+
+                    b.HasKey("PostId", "HashtagId");
+
+                    b.HasIndex("HashtagId");
+
+                    b.ToTable("PostHashtags");
                 });
 
             modelBuilder.Entity("ConnectHub.API.Models.User", b =>
@@ -317,9 +353,33 @@ namespace ConnectHub.API.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ConnectHub.API.Models.PostHashtag", b =>
+                {
+                    b.HasOne("ConnectHub.API.Models.Hashtag", "Hashtag")
+                        .WithMany("PostHashtags")
+                        .HasForeignKey("HashtagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConnectHub.API.Models.Post", "Post")
+                        .WithMany("PostHashtags")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Hashtag");
+
+                    b.Navigation("Post");
+                });
+
             modelBuilder.Entity("ConnectHub.API.Models.Comment", b =>
                 {
                     b.Navigation("Replies");
+                });
+
+            modelBuilder.Entity("ConnectHub.API.Models.Hashtag", b =>
+                {
+                    b.Navigation("PostHashtags");
                 });
 
             modelBuilder.Entity("ConnectHub.API.Models.Post", b =>
@@ -327,6 +387,8 @@ namespace ConnectHub.API.Migrations
                     b.Navigation("Comments");
 
                     b.Navigation("Likes");
+
+                    b.Navigation("PostHashtags");
                 });
 
             modelBuilder.Entity("ConnectHub.API.Models.User", b =>
