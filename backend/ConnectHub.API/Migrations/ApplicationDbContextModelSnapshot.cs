@@ -58,6 +58,24 @@ namespace ConnectHub.API.Migrations
                     b.ToTable("Comments");
                 });
 
+            modelBuilder.Entity("ConnectHub.API.Models.Follow", b =>
+                {
+                    b.Property<int>("FollowerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FollowedId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("FollowerId", "FollowedId");
+
+                    b.HasIndex("FollowedId");
+
+                    b.ToTable("Follows");
+                });
+
             modelBuilder.Entity("ConnectHub.API.Models.Like", b =>
                 {
                     b.Property<int>("Id")
@@ -185,6 +203,25 @@ namespace ConnectHub.API.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ConnectHub.API.Models.Follow", b =>
+                {
+                    b.HasOne("ConnectHub.API.Models.User", "Followed")
+                        .WithMany("Followers")
+                        .HasForeignKey("FollowedId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConnectHub.API.Models.User", "Follower")
+                        .WithMany("Following")
+                        .HasForeignKey("FollowerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Followed");
+
+                    b.Navigation("Follower");
+                });
+
             modelBuilder.Entity("ConnectHub.API.Models.Like", b =>
                 {
                     b.HasOne("ConnectHub.API.Models.Post", "Post")
@@ -230,6 +267,10 @@ namespace ConnectHub.API.Migrations
             modelBuilder.Entity("ConnectHub.API.Models.User", b =>
                 {
                     b.Navigation("Comments");
+
+                    b.Navigation("Followers");
+
+                    b.Navigation("Following");
 
                     b.Navigation("Likes");
 
