@@ -1,6 +1,28 @@
-@ConnectHub.API_HostAddress = http://localhost:5224
+@host = https://localhost:7088
+# Pega aquí el token que devuelve el registro o el login
+@token = 
 
-GET {{ConnectHub.API_HostAddress}}/weatherforecast/
-Accept: application/json
+### Crear cuenta
+POST {{host}}/api/auth/register
+Content-Type: application/json
 
-###
+{ "username": "demo", "email": "demo@example.com", "password": "clave-de-ejemplo" }
+
+### Iniciar sesión
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "demo@example.com", "password": "clave-de-ejemplo" }
+
+### Crear un post
+POST {{host}}/api/posts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "content": "Hola desde el archivo .http #programación" }
+
+### Feed global
+GET {{host}}/api/posts?page=1&pageSize=10
+
+### Buscar por hashtag (%23 es la almohadilla)
+GET {{host}}/api/search?q=%23programación
