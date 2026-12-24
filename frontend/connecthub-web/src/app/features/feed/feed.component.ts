@@ -1,4 +1,5 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { PostService } from '../../core/services/post.service';
@@ -46,6 +47,10 @@ import { ThemeService } from '../../core/services/theme.service';
               </div>
             }
           </div>
+
+          @if (error()) {
+            <p class="error">{{ error() }}</p>
+          }
 
           <button type="submit" [disabled]="form.invalid || publishing()">
             {{ publishing() ? 'Publicando...' : 'Publicar' }}
@@ -102,6 +107,7 @@ import { ThemeService } from '../../core/services/theme.service';
     .preview { margin-top: 0.5rem; }
     .preview img { max-width: 200px; border-radius: 8px; display: block; }
     button.link { background: none; border: none; color: #c92a2a; cursor: pointer; padding: 0.25rem 0; }
+    .error { color: #c92a2a; }
   `]
 })
 export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
@@ -122,6 +128,7 @@ export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
   selectedFile = signal<File | null>(null);
   previewUrl = signal<string | null>(null);
   publishing = signal(false);
+  error = signal<string | null>(null);
 
   form = this.fb.nonNullable.group({
     content: ['', [Validators.required, Validators.maxLength(1000)]]
@@ -205,13 +212,14 @@ export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
   createPost() {
     if (this.form.invalid || this.publishing()) return;
     this.publishing.set(true);
+    this.error.set(null);
 
     const file = this.selectedFile();
     if (file) {
       // Flujo en dos pasos: subir imagen -> crear post con la URL devuelta.
       this.postService.uploadImage(file).subscribe({
         next: (res) => this.submitPost(res.url),
-        error: () => this.publishing.set(false)
+        error: (err) => this.onPublishError(err)
       });
     } else {
       this.submitPost(undefined);
@@ -226,8 +234,13 @@ export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
         this.clearImage();
         this.publishing.set(false);
       },
-      error: () => this.publishing.set(false)
+      error: (err) => this.onPublishError(err)
     });
+  }
+
+  private onPublishError(err: HttpErrorResponse) {
+    this.error.set(err.error?.message ?? 'No se pudo publicar. Inténtalo de nuevo.');
+    this.publishing.set(false);
   }
 
   onDeleted(id: number) {
