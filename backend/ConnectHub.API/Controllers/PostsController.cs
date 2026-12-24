@@ -127,6 +127,9 @@ public class PostsController : ControllerBase
     {
         if (User.GetUserId() is not { } userId) return Unauthorized();
 
+        if (dto.ImageUrl is not null && !_files.IsOwnPostImage(dto.ImageUrl, userId))
+            return BadRequest(new { message = "La imagen no es válida. Súbela primero con upload-image." });
+
         var post = new Post
         {
             Content = dto.Content,
@@ -165,8 +168,20 @@ public class PostsController : ControllerBase
         if (post is null) return NotFound();
         if (post.UserId != userId) return Forbid();
 
+        var imageUrl = post.ImageUrl;
+
         _db.Posts.Remove(post);
         await _db.SaveChangesAsync();
+
+        // Borramos también el archivo, solo si lo subió este usuario y ningún otro
+        // post suyo lo está usando.
+        if (imageUrl is not null
+            && _files.IsOwnPostImage(imageUrl, userId)
+            && !await _db.Posts.AnyAsync(p => p.ImageUrl == imageUrl))
+        {
+            _files.Delete(imageUrl);
+        }
+
         return NoContent();
     }
 
@@ -228,9 +243,11 @@ public class PostsController : ControllerBase
     [HttpPost("upload-image")]
     public async Task<IActionResult> UploadImage(IFormFile file)
     {
+        if (User.GetUserId() is not { } userId) return Unauthorized();
+
         try
         {
-            var url = await _files.SaveImageAsync(file, "posts");
+            var url = await _files.SaveImageAsync(file, "posts", userId);
             return Ok(new { url });
         }
         catch (ArgumentException ex)

@@ -156,9 +156,14 @@ public class UsersController : ControllerBase
 
         try
         {
-            var url = await _files.SaveImageAsync(file, "avatars");
+            var url = await _files.SaveImageAsync(file, "avatars", userId);
+            var previousUrl = user.AvatarUrl;
             user.AvatarUrl = url;
             await _db.SaveChangesAsync();
+
+            // AvatarUrl solo lo escribe este endpoint, así que el archivo anterior es suyo.
+            if (previousUrl is not null) _files.Delete(previousUrl);
+
             return Ok(new { avatarUrl = url });
         }
         catch (ArgumentException ex)
