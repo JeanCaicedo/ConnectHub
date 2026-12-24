@@ -20,6 +20,11 @@ html, body {
   margin: 0;
   padding: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* El fondo va solo en body, que es donde se aplica el tema oscuro. Si html tuviera
+   el suyo, se quedaría claro y asomaría como una franja sobre el contenido. */
+body {
   background: var(--bg);
   color: var(--text);
   transition: background 0.2s ease, color 0.2s ease;

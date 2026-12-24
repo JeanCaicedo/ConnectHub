@@ -29,4 +29,10 @@ describe('ThemeService', () => {
     expect(service.theme()).toBe('light');
     expect(document.body.classList.contains('dark')).toBeFalse();
   });
+
+  it('el fondo oscuro cubre toda la página, no solo el body', () => {
+    TestBed.inject(ThemeService).toggle();
+    // Sin fondo propio en <html>, el navegador pinta la página entera con el del <body>.
+    expect(getComputedStyle(document.documentElement).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  });
 });
