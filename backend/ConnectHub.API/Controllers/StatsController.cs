@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using ConnectHub.API.Data;
 using ConnectHub.API.DTOs;
 using ConnectHub.API.Helpers;
@@ -14,58 +15,69 @@ public class StatsController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
     private const int Days = 30;
+    // Los husos reales van de UTC-12 a UTC+14.
+    private const int MaxOffset = 14 * 60;
 
     public StatsController(ApplicationDbContext db)
     {
         _db = db;
     }
 
+    // Los tres endpoints por día aceptan ?utcOffset=, los minutos de diferencia con UTC de
+    // quien consulta (-300 en Colombia): los días son los de su calendario, no los de UTC.
+
     // GET /api/me/stats/posts-per-day -> mis posts por día (últimos 30 días, con ceros)
     [HttpGet("posts-per-day")]
-    public async Task<ActionResult<IEnumerable<DailyCountDto>>> PostsPerDay()
+    public async Task<ActionResult<IEnumerable<DailyCountDto>>> PostsPerDay(
+        [FromQuery, Range(-MaxOffset, MaxOffset)] int utcOffset = 0)
     {
         if (User.GetUserId() is not { } userId) return Unauthorized();
-        var since = DateTime.UtcNow.Date.AddDays(-(Days - 1));
+        var firstDay = FirstDay(utcOffset);
+        var since = firstDay.AddMinutes(-utcOffset);
 
-        // GroupBy por fecha: EF lo traduce a CAST(CreatedAt AS date) + GROUP BY.
+        // GroupBy por fecha local: EF lo traduce a DATEADD + CONVERT(date, ...) + GROUP BY.
         var raw = await _db.Posts
             .Where(p => p.UserId == userId && p.CreatedAt >= since)
-            .GroupBy(p => p.CreatedAt.Date)
+            .GroupBy(p => p.CreatedAt.AddMinutes(utcOffset).Date)
             .Select(g => new { Date = g.Key, Count = g.Count() })
             .ToListAsync();
 
-        return Ok(FillDays(raw.ToDictionary(x => x.Date, x => x.Count), since));
+        return Ok(FillDays(raw.ToDictionary(x => x.Date, x => x.Count), firstDay));
     }
 
     // GET /api/me/stats/likes-received -> likes recibidos por día en mis posts
     [HttpGet("likes-received")]
-    public async Task<ActionResult<IEnumerable<DailyCountDto>>> LikesReceived()
+    public async Task<ActionResult<IEnumerable<DailyCountDto>>> LikesReceived(
+        [FromQuery, Range(-MaxOffset, MaxOffset)] int utcOffset = 0)
     {
         if (User.GetUserId() is not { } userId) return Unauthorized();
-        var since = DateTime.UtcNow.Date.AddDays(-(Days - 1));
+        var firstDay = FirstDay(utcOffset);
+        var since = firstDay.AddMinutes(-utcOffset);
 
         var raw = await _db.Likes
             .Where(l => l.Post.UserId == userId && l.CreatedAt >= since)
-            .GroupBy(l => l.CreatedAt.Date)
+            .GroupBy(l => l.CreatedAt.AddMinutes(utcOffset).Date)
             .Select(g => new { Date = g.Key, Count = g.Count() })
             .ToListAsync();
 
-        return Ok(FillDays(raw.ToDictionary(x => x.Date, x => x.Count), since));
+        return Ok(FillDays(raw.ToDictionary(x => x.Date, x => x.Count), firstDay));
     }
 
     // GET /api/me/stats/followers-growth -> seguidores acumulados por día
     [HttpGet("followers-growth")]
-    public async Task<ActionResult<IEnumerable<DailyCountDto>>> FollowersGrowth()
+    public async Task<ActionResult<IEnumerable<DailyCountDto>>> FollowersGrowth(
+        [FromQuery, Range(-MaxOffset, MaxOffset)] int utcOffset = 0)
     {
         if (User.GetUserId() is not { } userId) return Unauthorized();
-        var since = DateTime.UtcNow.Date.AddDays(-(Days - 1));
+        var firstDay = FirstDay(utcOffset);
+        var since = firstDay.AddMinutes(-utcOffset);
 
         // Seguidores que ya tenía antes de la ventana (línea base).
         var baseline = await _db.Follows.CountAsync(f => f.FollowedId == userId && f.CreatedAt < since);
 
         var perDay = await _db.Follows
             .Where(f => f.FollowedId == userId && f.CreatedAt >= since)
-            .GroupBy(f => f.CreatedAt.Date)
+            .GroupBy(f => f.CreatedAt.AddMinutes(utcOffset).Date)
             .Select(g => new { Date = g.Key, Count = g.Count() })
             .ToListAsync();
 
@@ -76,9 +88,9 @@ public class StatsController : ControllerBase
         var running = baseline;
         for (var i = 0; i < Days; i++)
         {
-            var day = since.AddDays(i);
+            var day = firstDay.AddDays(i);
             running += map.GetValueOrDefault(day, 0);
-            result.Add(new DailyCountDto { Date = day, Count = running });
+            result.Add(new DailyCountDto { Date = DateOnly.FromDateTime(day), Count = running });
         }
 
         return Ok(result);
@@ -131,14 +143,18 @@ public class StatsController : ControllerBase
         });
     }
 
+    // Primer día de la ventana (hoy incluido) en el calendario de quien consulta.
+    private static DateTime FirstDay(int utcOffset)
+        => DateTime.UtcNow.AddMinutes(utcOffset).Date.AddDays(-(Days - 1));
+
     // Rellena los días sin datos con 0, para que el gráfico tenga 30 puntos continuos.
-    private static List<DailyCountDto> FillDays(Dictionary<DateTime, int> map, DateTime since)
+    private static List<DailyCountDto> FillDays(Dictionary<DateTime, int> map, DateTime firstDay)
     {
         var result = new List<DailyCountDto>();
         for (var i = 0; i < Days; i++)
         {
-            var day = since.AddDays(i);
-            result.Add(new DailyCountDto { Date = day, Count = map.GetValueOrDefault(day, 0) });
+            var day = firstDay.AddDays(i);
+            result.Add(new DailyCountDto { Date = DateOnly.FromDateTime(day), Count = map.GetValueOrDefault(day, 0) });
         }
         return result;
     }

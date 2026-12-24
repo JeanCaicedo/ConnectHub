@@ -10,15 +10,15 @@ export class StatsService {
   private apiUrl = `${environment.apiHost}/api/me/stats`;
 
   postsPerDay(): Observable<DailyCount[]> {
-    return this.http.get<DailyCount[]>(`${this.apiUrl}/posts-per-day`);
+    return this.daily('posts-per-day');
   }
 
   likesReceived(): Observable<DailyCount[]> {
-    return this.http.get<DailyCount[]>(`${this.apiUrl}/likes-received`);
+    return this.daily('likes-received');
   }
 
   followersGrowth(): Observable<DailyCount[]> {
-    return this.http.get<DailyCount[]>(`${this.apiUrl}/followers-growth`);
+    return this.daily('followers-growth');
   }
 
   topPosts(): Observable<TopPost[]> {
@@ -27,5 +27,12 @@ export class StatsService {
 
   engagement(): Observable<Engagement> {
     return this.http.get<Engagement>(`${this.apiUrl}/engagement-rate`);
+  }
+
+  // Los días se cuentan en la hora del navegador. getTimezoneOffset() da los minutos
+  // con el signo al revés (300 en Colombia, que es UTC-5).
+  private daily(path: string): Observable<DailyCount[]> {
+    const params = { utcOffset: -new Date().getTimezoneOffset() };
+    return this.http.get<DailyCount[]>(`${this.apiUrl}/${path}`, { params });
   }
 }

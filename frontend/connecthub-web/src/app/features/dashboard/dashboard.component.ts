@@ -120,8 +120,10 @@ export class DashboardComponent implements OnInit {
     };
   }
 
-  private shortDate(iso: string): string {
-    const d = new Date(iso);
-    return `${d.getDate()}/${d.getMonth() + 1}`;
+  // "2026-12-24" -> "24/12". Sin pasar por Date, que lo leería como medianoche UTC
+  // y en Colombia mostraría el día anterior.
+  private shortDate(day: string): string {
+    const [, month, date] = day.split('-').map(Number);
+    return `${date}/${month}`;
   }
 }

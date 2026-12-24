@@ -128,7 +128,8 @@ public class NotificationDto
 // Punto (fecha, valor) para gráficos de línea/barras.
 public class DailyCountDto
 {
-    public DateTime Date { get; set; }
+    // Día del calendario de quien consulta, sin hora ni zona ("2026-12-24").
+    public DateOnly Date { get; set; }
     public int Count { get; set; }
 }
 

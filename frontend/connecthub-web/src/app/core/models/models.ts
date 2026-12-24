@@ -88,7 +88,7 @@ export interface Notification {
 }
 
 export interface DailyCount {
-  date: string;
+  date: string;   // Día sin hora: "2026-12-24"
   count: number;
 }
 
