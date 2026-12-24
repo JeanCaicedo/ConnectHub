@@ -10,6 +10,7 @@ public class RegisterDto
     public string Username { get; set; } = string.Empty;
 
     [Required]
+    [MaxLength(100)]
     [EmailAddress]
     public string Email { get; set; } = string.Empty;
 
@@ -41,6 +42,8 @@ public class CreatePostDto
     [MaxLength(1000)]
     public string Content { get; set; } = string.Empty;
 
+    // Ruta devuelta por POST /api/posts/upload-image.
+    [MaxLength(300)]
     public string? ImageUrl { get; set; }
 }
 
