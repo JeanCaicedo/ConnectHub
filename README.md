@@ -2,6 +2,14 @@
 
 ConnectHub es una mini red social full-stack construida con ASP.NET Core 8, Angular 18 y SQL Server. Cubre el flujo de una app social real: autenticación, posts con imágenes, likes, comentarios anidados, follows, feed personalizado, notificaciones en tiempo real, dashboard de estadísticas, hashtags y búsqueda.
 
+![Feed con una notificación en vivo](docs/feed.png)
+
+| Notificaciones | Comentarios | Dashboard |
+|---|---|---|
+| ![Lista de notificaciones](docs/notificaciones.png) | ![Hilo de comentarios](docs/comentarios.png) | ![Dashboard de estadísticas](docs/dashboard.png) |
+
+Las capturas usan datos de prueba.
+
 ## Características
 
 - Autenticación JWT (registro e inicio de sesión) con hashing de contraseñas mediante BCrypt.
@@ -10,7 +18,7 @@ ConnectHub es una mini red social full-stack construida con ASP.NET Core 8, Angu
 - Comentarios anidados (un nivel de respuesta) con contadores y borrado del hilo.
 - Follows con perfiles públicos y conteo de seguidores y seguidos.
 - Feed personalizado: timeline global o solo de las personas que sigues.
-- Subida de imágenes para posts y avatares, además de bio editable.
+- Subida de imágenes (JPG, PNG o WebP de hasta 5 MB) para posts y avatares, además de bio editable.
 - Notificaciones en tiempo real por SignalR para likes, comentarios y follows, con badge de no leídas, dropdown y toast en vivo.
 - Dashboard de estadísticas: posts por día, likes recibidos, crecimiento de seguidores, top posts y tasa de engagement, renderizados con gráficos.
 - Hashtags parseados automáticamente del contenido de los posts, y búsqueda sobre posts, hashtags y usuarios.
@@ -33,11 +41,11 @@ ConnectHub es una mini red social full-stack construida con ASP.NET Core 8, Angu
 
 ```
 backend/ConnectHub.API/
-  Controllers/   endpoints HTTP, sin lógica de negocio
+  Controllers/   endpoints HTTP, consultas y reglas de cada recurso
   DTOs/          contratos de request y response (las entidades nunca se exponen)
   Models/        entidades EF Core
   Data/          ApplicationDbContext y configuración Fluent API
-  Services/      lógica de negocio (almacenamiento de archivos, notificaciones)
+  Services/      lógica compartida (almacenamiento de archivos, notificaciones)
   Hubs/          hubs de SignalR
   Helpers/       utilidades (JWT, parseo de hashtags)
   Migrations/    migraciones de EF Core
@@ -48,7 +56,7 @@ frontend/connecthub-web/src/app/
   shared/        componentes reutilizables (post card, campana de notificaciones)
 ```
 
-El backend sigue un enfoque por capas: los controllers se mantienen delgados y delegan en los services y el DbContext, y cada respuesta se proyecta a un DTO para no devolver nunca entidades EF directamente. El frontend usa standalone components con signals para el estado local, y guards e interceptors funcionales.
+Los controllers usan el `DbContext` directamente para consultar y guardar; por ejemplo, la creación de posts con sus hashtags y los comentarios están en `PostsController`. En `Services/` está lo que se comparte entre controllers: guardar imágenes y crear notificaciones. Cada respuesta se proyecta a un DTO para no devolver nunca entidades EF directamente. El frontend usa standalone components con signals para el estado local, y guards e interceptors funcionales.
 
 ## Modelo de datos
 
@@ -80,19 +88,25 @@ La autenticación usa `Authorization: Bearer <jwt>`. El hub de SignalR se sirve 
 
 ## Puesta en marcha
 
-Requisitos previos: SDK de .NET 8, Node.js 20+, SQL Server (Express sirve). Ver [SETUP.md](./SETUP.md) para la guía detallada.
+Requisitos previos: SDK de .NET 8 (8.0.422 o posterior), la herramienta `dotnet-ef`, Node.js 20+ y SQL Server (Express sirve). Ver [SETUP.md](./SETUP.md) para la guía detallada, incluida la cadena de conexión.
 
 ```bash
 # Backend
 cd backend/ConnectHub.API
-dotnet user-secrets set "Jwt:Key" "una-clave-secreta-de-al-menos-32-caracteres"  # solo la primera vez
+
+# Solo la primera vez
+dotnet tool install --global dotnet-ef --version "8.*"
+dotnet dev-certs https --trust
+dotnet user-secrets set "Jwt:Key" "una-clave-secreta-de-al-menos-32-caracteres"
 dotnet ef database update
-dotnet run
+
+# El perfil https es el que abre el puerto que usa el frontend
+dotnet run --launch-profile https
 # API en https://localhost:7088  (Swagger en /swagger)
 
 # Frontend (nueva terminal)
 cd frontend/connecthub-web
-npm install
+npm ci
 npm start
 # App en http://localhost:4200
 ```
@@ -103,13 +117,26 @@ npm start
 # Backend
 dotnet test backend/ConnectHub.Tests/ConnectHub.Tests.csproj
 
-# Frontend
+# Frontend (necesita Chrome)
 cd frontend/connecthub-web
-npm test
+npm test -- --watch=false --browsers=ChromeHeadless
 ```
+
+Las pruebas del backend usan SQLite en memoria, así que no necesitan SQL Server.
 
 ## Integración continua y despliegue
 
-`.github/workflows/ci.yml` compila y testea backend y frontend en cada push y pull request a `main`.
+`.github/workflows/ci.yml` compila y prueba el backend y el frontend en cada push y pull request a `main`.
 
-`.github/workflows/deploy.yml` despliega el API en Azure App Service y la web en Azure Static Web Apps. Se ejecuta manualmente y espera dos secretos, `AZURE_WEBAPP_PUBLISH_PROFILE` y `AZURE_STATIC_WEB_APPS_API_TOKEN`, además del nombre del App Service definido en el workflow.
+El proyecto no está desplegado. `.github/workflows/deploy.yml` está preparado para llevar el API a Azure App Service y la web a Azure Static Web Apps, pero **no se ha probado**. Se ejecuta manualmente y antes hay que:
+
+- Crear los secretos `AZURE_WEBAPP_PUBLISH_PROFILE` y `AZURE_STATIC_WEB_APPS_API_TOKEN`, y poner el nombre real del App Service en el workflow.
+- Definir en el App Service las variables `Jwt__Key`, `ConnectionStrings__DefaultConnection` y `Cors__AllowedOrigins__0` (la dirección de la web).
+- Cambiar `apiHost` en `frontend/connecthub-web/src/environments/environment.ts` por la dirección del API.
+- Aplicar las migraciones a la base de datos de producción.
+- Decidir dónde guardar las imágenes subidas: hoy van a `wwwroot/uploads`, dentro de la propia aplicación.
+- Configurar `navigationFallback` en Azure Static Web Apps, para que recargar una ruta como `/feed` no dé 404.
+
+## Licencia
+
+[MIT](LICENSE)
