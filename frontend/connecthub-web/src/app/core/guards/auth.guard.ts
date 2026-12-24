@@ -11,3 +11,11 @@ export const authGuard: CanActivateFn = () => {
   router.navigate(['/login']);
   return false;
 };
+
+// Al revés: /login y /register solo tienen sentido sin sesión.
+export const guestGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  return auth.isLoggedIn ? router.createUrlTree(['/feed']) : true;
+};
