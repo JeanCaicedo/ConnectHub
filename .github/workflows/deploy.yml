@@ -7,6 +7,9 @@
 #
 # Variables a ajustar abajo:
 #   AZURE_WEBAPP_NAME -> el nombre de tu App Service
+#
+# Este workflow no se ha probado todavia. En el README (seccion de despliegue) esta la
+# lista de lo que falta configurar: variables del App Service, apiHost y migraciones.
 
 name: Deploy
 
