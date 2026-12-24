@@ -48,3 +48,6 @@ jobs:
 
       - name: Build
         run: npm run build -- --configuration production
+
+      - name: Test
+        run: npm test -- --watch=false --browsers=ChromeHeadless
