@@ -57,6 +57,7 @@ import { PostCardComponent } from '../../shared/post-card.component';
               <input [value]="p.bio ?? ''" #bioInput placeholder="Escribe tu bio..." maxlength="500" />
               <button (click)="saveBio(bioInput.value)">Guardar bio</button>
             </div>
+            @if (error()) { <p class="error">{{ error() }}</p> }
           </div>
         }
 
@@ -90,6 +91,7 @@ import { PostCardComponent } from '../../shared/post-card.component';
     .edit-box { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; flex-wrap: wrap; }
     .avatar-upload { color: #1971c2; cursor: pointer; text-decoration: underline; }
     .bio-edit { display: flex; gap: 0.5rem; flex: 1; }
+    .error { color: #c92a2a; margin: 0; }
     .bio-edit input { flex: 1; padding: 0.4rem; }
     .stats { display: flex; gap: 1.5rem; margin: 1rem 0; padding: 0.75rem 0; border-top: 1px solid #eee; border-bottom: 1px solid #eee; }
     .follow-btn { padding: 0.5rem 1.25rem; cursor: pointer; border: 1px solid #1971c2; background: #1971c2; color: #fff; border-radius: 6px; }
@@ -105,6 +107,7 @@ export class ProfileComponent implements OnInit {
   profile = signal<UserProfile | null>(null);
   posts = signal<Post[]>([]);
   loading = signal(true);
+  error = signal<string | null>(null);
 
   ngOnInit() {
     // paramMap como observable: si navegas de un perfil a otro, recarga.
@@ -177,9 +180,11 @@ export class ProfileComponent implements OnInit {
     const file = input.files?.[0];
     if (!file) return;
 
+    this.error.set(null);
     this.userService.uploadAvatar(file).subscribe({
       next: (res) => this.profile.update(curr =>
-        curr ? { ...curr, avatarUrl: res.avatarUrl } : curr)
+        curr ? { ...curr, avatarUrl: res.avatarUrl } : curr),
+      error: (err) => this.error.set(err?.error?.message ?? 'No se pudo subir el avatar.')
     });
   }
 
