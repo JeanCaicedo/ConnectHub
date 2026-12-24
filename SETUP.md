@@ -1,183 +1,141 @@
-# SETUP — Levantar ConnectHub desde cero
+# SETUP: ejecutar ConnectHub en tu equipo
 
-Esta guía es para la **primera vez** que armas el proyecto. Sigue los pasos en orden.
-
----
-
-## Pre-requisitos
-
-```bash
-dotnet --version    # 8.x.x
-node --version      # 20+
-ng version          # 18+
-
-# Instala Angular CLI si no lo tienes
-npm install -g @angular/cli
-
-# Instala herramientas EF Core (una sola vez en tu PC)
-dotnet tool install --global dotnet-ef
-```
-
-**SQL Server Express:** Descarga desde https://www.microsoft.com/sql-server/sql-server-downloads (versión Express, gratis). Instala también **SSMS** (SQL Server Management Studio) para inspeccionar la BD.
+Guía para poner en marcha este proyecto después de clonarlo. El código y las migraciones ya están en el repositorio: solo hay que configurar la base de datos y una clave.
 
 ---
 
-## Backend
+## 1. Requisitos
 
-### a. Crear el proyecto
+| Herramienta | Versión | Para comprobarla |
+|---|---|---|
+| SDK de .NET | 8.0.422 o posterior de la serie 8.0 (lo fija `backend/global.json`) | `dotnet --list-sdks` |
+| Node.js | 20 o superior | `node --version` |
+| SQL Server | Express o LocalDB sirven | |
+
+**SQL Server Express:** se descarga gratis desde https://www.microsoft.com/sql-server/sql-server-downloads. SSMS (SQL Server Management Studio) es opcional y sirve para ver las tablas.
+
+Instala también la herramienta de Entity Framework, una sola vez por equipo:
 
 ```bash
-cd backend
-dotnet new webapi -n ConnectHub.API -f net8.0 --use-controllers
-cd ConnectHub.API
+dotnet tool install --global dotnet-ef --version "8.*"
 ```
 
-### b. Instalar paquetes NuGet
+No hace falta instalar Angular CLI de forma global: viene con las dependencias del frontend.
+
+---
+
+## 2. Clonar
 
 ```bash
-dotnet add package Microsoft.EntityFrameworkCore --version 8.0.0
-dotnet add package Microsoft.EntityFrameworkCore.SqlServer --version 8.0.0
-dotnet add package Microsoft.EntityFrameworkCore.Tools --version 8.0.0
-dotnet add package Microsoft.EntityFrameworkCore.Design --version 8.0.0
-dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer --version 8.0.0
-dotnet add package BCrypt.Net-Next
+git clone https://github.com/JeanCaicedo/ConnectHub.git
+cd ConnectHub
 ```
 
-### c. Copiar los archivos de este repo
+---
 
-Copia el contenido de `backend/` (en este paquete) dentro de tu `backend/ConnectHub.API/`:
+## 3. Backend
 
-```
-backend/ConnectHub.API/
-├── Controllers/         ← AuthController.cs, PostsController.cs
-├── Models/              ← User.cs, Post.cs
-├── DTOs/                ← Dtos.cs
-├── Data/                ← ApplicationDbContext.cs
-├── Helpers/             ← JwtHelper.cs
-├── Program.cs           ← (reemplaza el generado por dotnet new)
-└── appsettings.json     ← (reemplaza el generado)
+Todos los comandos de esta sección se ejecutan desde `backend/ConnectHub.API`:
+
+```bash
+cd backend/ConnectHub.API
 ```
 
-### d. Configurar la cadena de conexión
+### a. Cadena de conexión
 
-Abre `appsettings.json` y ajusta `DefaultConnection`:
+`appsettings.json` apunta a SQL Server Express (`.\SQLEXPRESS`) con autenticación de Windows. Si es lo que tienes, pasa al siguiente punto.
+
+Si usas otro servidor, guarda tu cadena con User Secrets. Así no modificas un archivo que está en git:
+
+```bash
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "TU_CADENA"
+```
 
 | Tipo de SQL Server | Cadena |
 |---|---|
-| SQL Server Express local | `Server=.\\SQLEXPRESS;Database=ConnectHubDb;Trusted_Connection=True;TrustServerCertificate=True` |
-| LocalDB | `Server=(localdb)\\MSSQLLocalDB;Database=ConnectHubDb;Trusted_Connection=True` |
-| SQL Server con user/pwd | `Server=localhost;Database=ConnectHubDb;User Id=sa;Password=TuPwd;TrustServerCertificate=True` |
+| LocalDB | `Server=(localdb)\MSSQLLocalDB;Database=ConnectHubDb;Trusted_Connection=True` |
+| Con usuario y contraseña | `Server=localhost;Database=ConnectHubDb;User Id=TU_USUARIO;Password=TU_CONTRASEÑA;TrustServerCertificate=True` |
 
-### e. Configurar la clave JWT (User Secrets)
+### b. Clave JWT
 
-La clave con la que se firman los tokens **no** vive en `appsettings.json` (ese archivo se commitea a git). En desarrollo se guarda con **User Secrets** de .NET, fuera del repo:
+La clave con la que se firman los tokens **no** está en `appsettings.json`, porque ese archivo se sube a git. En desarrollo se guarda con User Secrets:
 
 ```bash
-# desde backend/ConnectHub.API/
 dotnet user-secrets set "Jwt:Key" "una-clave-secreta-de-al-menos-32-caracteres"
 ```
 
-Los secretos quedan en tu perfil de usuario (`%APPDATA%\Microsoft\UserSecrets\`) y la configuración de .NET los carga automáticamente cuando el entorno es Development. En producción la clave se pasa por la variable de entorno `Jwt__Key`. Si te falta este paso, la app no arranca y el error te dice exactamente qué comando correr.
+Los secretos quedan en tu perfil de usuario (en Windows, `%APPDATA%\Microsoft\UserSecrets\`) y .NET los carga cuando el entorno es Development. En producción la clave se pasa por la variable de entorno `Jwt__Key`. Sin este paso la aplicación no arranca, y el error indica el comando que falta.
 
-### f. Crear la base de datos
+### c. Crear la base de datos
 
 ```bash
-dotnet ef migrations add InitialCreate
 dotnet ef database update
 ```
 
-Verifica en SSMS que se creó `ConnectHubDb` con tablas `Users` y `Posts`.
+Aplica las migraciones que ya están en `Migrations/` y crea `ConnectHubDb` con sus ocho tablas (Users, Posts, Likes, Comments, Follows, Notifications, Hashtags y PostHashtags). No hay que ejecutar `migrations add`.
 
-### g. Correr
+### d. Certificado de desarrollo
+
+El frontend llama al API por HTTPS, así que el navegador tiene que confiar en el certificado local. Solo la primera vez:
 
 ```bash
-dotnet run
+dotnet dev-certs https --trust
 ```
 
-Mira el puerto HTTPS en la consola (algo como `https://localhost:7123`). Abre `https://localhost:7123/swagger` y prueba:
+### e. Arrancar
 
-1. POST `/api/auth/register` → te devuelve un token
-2. Click en **Authorize** arriba a la derecha, pega `Bearer <token>`
-3. POST `/api/posts` con `{"content": "Mi primer post"}`
-4. GET `/api/posts` para verlo en la lista
+```bash
+dotnet run --launch-profile https
+```
+
+El API queda en `https://localhost:7088` y Swagger en `https://localhost:7088/swagger`. Un `dotnet run` sin el perfil solo abre `http://localhost:5224`, y el frontend no se conecta.
+
+Para probarlo en Swagger:
+
+1. POST `/api/auth/register` devuelve un token.
+2. Pulsa **Authorize**, arriba a la derecha, y escribe `Bearer <token>`.
+3. POST `/api/posts` con `{"content": "Mi primer post"}`.
+4. GET `/api/posts` para verlo en la lista.
 
 ---
 
-## Frontend
+## 4. Frontend
 
-### a. Crear el proyecto Angular
-
-```bash
-cd ../../frontend
-ng new connecthub-web --standalone --routing --style=scss --ssr=false
-cd connecthub-web
-```
-
-### b. Instalar dependencias
+En otra terminal, desde la raíz del repositorio:
 
 ```bash
-npm install @microsoft/signalr   # para Fase 4 (instálalo ya)
-```
-
-### c. Copiar los archivos de este repo
-
-Reemplaza el contenido de `src/app/` con el de `frontend/src/app/` de este paquete:
-
-```
-src/app/
-├── core/
-│   ├── services/        ← auth.service.ts, post.service.ts
-│   ├── guards/          ← auth.guard.ts
-│   ├── interceptors/    ← auth.interceptor.ts
-│   └── models/          ← models.ts
-├── features/
-│   ├── auth/
-│   │   ├── login/       ← login.component.ts
-│   │   └── register/    ← register.component.ts
-│   └── feed/            ← feed.component.ts
-├── app.component.ts     ← (reemplaza)
-├── app.config.ts        ← (reemplaza)
-└── app.routes.ts        ← (reemplaza)
-```
-
-### d. Ajustar el puerto del API
-
-El host del API está centralizado en los archivos de entorno. Si tu `dotnet run` muestra un puerto distinto de `7088`, edita:
-
-- `src/environments/environment.development.ts` → propiedad `apiHost` (la que usa `ng serve`)
-- `src/environments/environment.ts` → la que usa el build de producción
-
-Todos los services y componentes leen de ahí; no hay URLs hardcodeadas repartidas por el código.
-
-### e. Correr
-
-```bash
-ng serve
+cd frontend/connecthub-web
+npm ci
+npm start
 ```
 
 Abre `http://localhost:4200`:
 
-1. Te redirige a `/login` (el guard te protege `/feed`)
-2. Click en "Regístrate"
-3. Crea una cuenta → te lleva al feed
-4. Escribe un post y publica
-5. Recarga la página → el token persiste en `localStorage`
+1. Te lleva a `/login`, porque el feed necesita sesión.
+2. Pulsa "Regístrate" y crea una cuenta.
+3. Escribe un post y publícalo.
+4. Para ver las notificaciones en vivo, abre una ventana de incógnito, crea otra cuenta y dale me gusta a ese post.
+
+Si cambias el puerto del API, cambia también `apiHost` en `src/environments/environment.development.ts`.
 
 ---
 
-## Checklist final
+## 5. Pruebas
 
-- [ ] `dotnet run` corre sin errores y muestra Swagger
-- [ ] Migración aplicada, BD `ConnectHubDb` existe en SSMS
-- [ ] Registro y login funcionan en Swagger
-- [ ] `ng serve` corre sin errores en `localhost:4200`
-- [ ] Te puedes registrar/loguear desde el frontend
-- [ ] Crear y eliminar posts funciona end-to-end
-- [ ] El token se manda automáticamente (revisa Network tab del navegador: header `Authorization: Bearer ...`)
+No necesitan SQL Server ni que el API esté en marcha. Desde la raíz del repositorio:
+
+```bash
+dotnet test backend/ConnectHub.Tests/ConnectHub.Tests.csproj
+
+cd frontend/connecthub-web
+npm test -- --watch=false --browsers=ChromeHeadless
+```
+
+Las del frontend usan Chrome. Si tienes otro navegador basado en Chromium, indica la ruta de su ejecutable en la variable de entorno `CHROME_BIN`.
 
 ---
 
-## Troubleshooting
+## Problemas comunes
 
 **"Cannot open server" al hacer `database update`**
 → Cadena de conexión mal. Verifica el nombre exacto del servidor en SSMS (esquina superior izquierda al conectar).
@@ -185,17 +143,20 @@ Abre `http://localhost:4200`:
 **"A network-related or instance-specific error"**
 → El servicio "SQL Server (SQLEXPRESS)" no está corriendo. Abre Services.msc en Windows e inícialo.
 
-**CORS error en el navegador**
-→ El puerto del frontend no coincide con `WithOrigins("http://localhost:4200")` en `Program.cs`. Si ng serve usa otro puerto, ajústalo.
+**Error de CORS en el navegador**
+→ El puerto del frontend no está en `Cors:AllowedOrigins`, en `appsettings.json`. Si `npm start` usa un puerto distinto de `4200`, añádelo ahí.
 
 **401 Unauthorized aunque mandes el token**
-→ Verifica en DevTools → Network que el header se llame exactamente `Authorization` y empiece con `Bearer ` (con espacio).
+→ Verifica en DevTools → Network que el header se llame exactamente `Authorization` y empiece con `Bearer ` (con espacio). Los tokens duran 7 días; cuando vencen, la aplicación vuelve al login.
 
 **"No project was found" al correr `dotnet ef`**
 → Estás en la carpeta incorrecta. `cd` al directorio que contiene `ConnectHub.API.csproj`.
 
+**"A compatible .NET SDK was not found"**
+→ Tu SDK no cumple lo que pide `backend/global.json`. Instala la última versión 8.0.x desde https://dotnet.microsoft.com/download/dotnet/8.0.
+
 **El frontend no llama al backend**
-→ Revisa que `apiHost` en `src/environments/environment.development.ts` coincida con el HTTPS de `dotnet run`. Acepta el certificado autofirmado abriendo el URL del API directamente en el navegador la primera vez.
+→ Comprueba que arrancaste el API con `--launch-profile https` y que `apiHost` en `src/environments/environment.development.ts` coincide con la dirección que muestra la consola. Si el navegador rechaza el certificado, ejecuta `dotnet dev-certs https --trust` y reinícialo.
 
 **"Jwt:Key no configurado" al arrancar el backend**
 → Falta el paso de User Secrets: `dotnet user-secrets set "Jwt:Key" "<clave de 32+ caracteres>"` desde `backend/ConnectHub.API/`.
