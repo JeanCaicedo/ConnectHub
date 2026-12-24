@@ -134,11 +134,8 @@ public class PostsController : ControllerBase
             UserId = userId
         };
 
-        _db.Posts.Add(post);
-        await _db.SaveChangesAsync();
-
-        // Extraemos los #hashtags del contenido y los vinculamos al post.
-        await SyncHashtagsAsync(post);
+        // Guarda el post junto con los #hashtags de su contenido.
+        await SaveWithHashtagsAsync(post);
 
         // Cargamos el user para la respuesta
         await _db.Entry(post).Reference(p => p.User).LoadAsync();
@@ -345,13 +342,12 @@ public class PostsController : ControllerBase
         return CreatedAtAction(nameof(GetComments), new { id }, result);
     }
 
-    // Extrae #palabra del contenido y crea los vínculos Post <-> Hashtag,
-    // reutilizando hashtags que ya existan (no duplica).
-    private async Task SyncHashtagsAsync(Post post)
+    // Extrae #palabra del contenido y guarda el post con sus vínculos Post <-> Hashtag,
+    // reutilizando hashtags que ya existan (no duplica). Va todo en un único
+    // SaveChanges, que es atómico: o se guarda el post completo o no se guarda nada.
+    private async Task SaveWithHashtagsAsync(Post post)
     {
         var names = HashtagParser.Extract(post.Content);
-
-        if (names.Count == 0) return;
 
         // Hasta 2 intentos: si otra petición crea el mismo hashtag entre nuestra
         // consulta y el insert, el índice único de Hashtag.Name rechaza el insert
@@ -359,35 +355,29 @@ public class PostsController : ControllerBase
         // existirá, así que solo se crean los vínculos.
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            var existing = await _db.Hashtags.Where(h => names.Contains(h.Name)).ToListAsync();
-            var existingNames = existing.Select(h => h.Name).ToHashSet();
+            var existing = await _db.Hashtags
+                .Where(h => names.Contains(h.Name))
+                .ToDictionaryAsync(h => h.Name);
 
-            var toCreate = names
-                .Where(n => !existingNames.Contains(n))
-                .Select(n => new Hashtag { Name = n })
+            post.PostHashtags = names
+                .Select(n => new PostHashtag
+                {
+                    Hashtag = existing.GetValueOrDefault(n) ?? new Hashtag { Name = n }
+                })
                 .ToList();
 
-            if (toCreate.Count > 0)
+            _db.Posts.Add(post);
+            try
             {
-                _db.Hashtags.AddRange(toCreate);
-                try
-                {
-                    await _db.SaveChangesAsync();
-                }
-                catch (DbUpdateException) when (attempt == 0)
-                {
-                    // Desmarcamos los que intentamos insertar (SaveChanges es atómico:
-                    // no se guardó ninguno) y volvemos a empezar leyendo de la BD.
-                    foreach (var h in toCreate) _db.Entry(h).State = EntityState.Detached;
-                    continue;
-                }
+                await _db.SaveChangesAsync();
+                return;
             }
-
-            foreach (var hashtag in existing.Concat(toCreate))
-                _db.PostHashtags.Add(new PostHashtag { PostId = post.Id, HashtagId = hashtag.Id });
-
-            await _db.SaveChangesAsync();
-            return;
+            catch (DbUpdateException) when (attempt == 0 && names.Count > 0)
+            {
+                // No se guardó nada: olvidamos lo que intentamos insertar y
+                // volvemos a empezar leyendo de la BD.
+                _db.ChangeTracker.Clear();
+            }
         }
     }
 }

@@ -42,4 +42,20 @@ public class HashtagParserTests
         var result = HashtagParser.Extract("hola # mundo #web-dev");
         Assert.Equal(new[] { "web" }, result);
     }
+
+    [Fact]
+    public void Extract_ConTildesYEnie_DevuelveLaPalabraCompleta()
+    {
+        var result = HashtagParser.Extract("Hoy #programación en #español");
+        Assert.Equal(new[] { "programación", "español" }, result);
+    }
+
+    [Fact]
+    public void Extract_IgnoraHashtagsDeMasDe100Caracteres()
+    {
+        var justo = new string('a', 100);
+        var largo = new string('b', 101);
+        var result = HashtagParser.Extract($"#{justo} #{largo} #dotnet");
+        Assert.Equal(new[] { justo, "dotnet" }, result);
+    }
 }
