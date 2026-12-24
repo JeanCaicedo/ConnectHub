@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { HubConnection, HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { environment } from '../../../environments/environment';
@@ -18,6 +18,18 @@ export class NotificationService {
   latest = signal<Notification | null>(null);
 
   private connection?: HubConnection;
+
+  constructor() {
+    // Al cerrar sesión cerramos el WebSocket y vaciamos la lista: el servicio es
+    // singleton, y si no el siguiente usuario vería los avisos del anterior.
+    effect(() => {
+      if (this.auth.currentUser()) return;
+      this.stopConnection();
+      this.notifications.set([]);
+      this.unreadCount.set(0);
+      this.latest.set(null);
+    }, { allowSignalWrites: true });
+  }
 
   // Carga inicial desde la BD (las que ya existían).
   load() {
