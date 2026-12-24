@@ -92,12 +92,14 @@ export class PostCardComponent {
 
   // Divide el contenido en segmentos de texto y de #hashtag para poder
   // renderizar los hashtags como enlaces a la búsqueda.
+  // El patrón acepta tildes y ñ, igual que \w en .NET (HashtagParser en el backend).
   segments(content: string): { text: string; tag: boolean }[] {
-    return content.split(/(#\w+)/g)
-      .filter(part => part.length > 0)
-      .map(part => part.startsWith('#')
+    // Al dividir con un grupo de captura, las posiciones impares son los hashtags.
+    return content.split(/(#[\p{L}\p{Mn}\p{Nd}\p{Pc}]+)/gu)
+      .map((part, i) => i % 2 === 1
         ? { text: part.slice(1), tag: true }
-        : { text: part, tag: false });
+        : { text: part, tag: false })
+      .filter(seg => seg.text.length > 0);
   }
 
   toggleLike() {
