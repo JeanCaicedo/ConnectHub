@@ -63,9 +63,12 @@ export class NotificationsBellComponent implements OnInit, OnDestroy {
       const latest = this.notif.latest();
       if (latest) {
         this.toast.set(latest);
+        // Ya mostrada: si no, el toast volvería a salir al regresar a esta vista.
+        this.notif.latest.set(null);
         setTimeout(() => this.toast.set(null), 4000);
       }
-    });
+      // En Angular 18, un effect que escribe en señales tiene que pedirlo (si no, NG0600).
+    }, { allowSignalWrites: true });
   }
 
   ngOnInit() {
