@@ -1,83 +1,101 @@
-import { Component, inject, input, output, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { Component, ElementRef, OnInit, inject, input, output, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { CommentService } from '../../core/services/comment.service';
 import { AuthService } from '../../core/services/auth.service';
+import { UserService } from '../../core/services/user.service';
 import { Comment } from '../../core/models/models';
+import { AvatarComponent } from '../../shared/avatar.component';
+import { IconComponent } from '../../shared/icon.component';
+import { FullDatePipe, TimeAgoPipe } from '../../shared/time-ago.pipe';
 
 @Component({
   selector: 'app-post-comments',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, NgTemplateOutlet, AvatarComponent, IconComponent, FullDatePipe, TimeAgoPipe],
   template: `
-    <div class="comments">
-      @if (loading()) {
-        <p class="muted">Cargando comentarios...</p>
-      } @else {
-        <form class="comment-form" [formGroup]="form" (ngSubmit)="submit()">
-          <input
-            formControlName="content"
-            placeholder="Escribe un comentario..."
-            [attr.aria-label]="replyingTo() ? 'Responder' : 'Comentar'"
-          />
-          <button type="submit" [disabled]="form.invalid">
-            {{ replyingTo() ? 'Responder' : 'Comentar' }}
-          </button>
-          @if (replyingTo()) {
-            <button type="button" class="link" (click)="cancelReply()">Cancelar</button>
-          }
-        </form>
-
+    @if (loading()) {
+      <div class="skeleton" aria-hidden="true"></div>
+      <p class="sr-only" role="status">Cargando comentarios</p>
+    } @else if (failed()) {
+      <p class="error" role="alert">No se pudieron cargar los comentarios.
+        <button type="button" class="btn-ghost danger" (click)="load()">Reintentar</button>
+      </p>
+    } @else {
+      <ul>
         @for (c of comments(); track c.id) {
-          <div class="comment">
-            <div class="comment-head">
-              <strong>{{ '@' + c.username }}</strong>
-              <span class="muted">{{ c.createdAt | date:'short' }}</span>
-            </div>
-            <p>{{ c.content }}</p>
-            <div class="comment-actions">
-              <button class="link" (click)="startReply(c.id)">Responder</button>
-              @if (c.userId === auth.currentUser()?.userId) {
-                <button class="link danger" (click)="remove(c.id)">Eliminar</button>
-              }
-            </div>
+          <li [class.has-replies]="c.replies.length > 0 || replyingTo() === c.id">
+            <ng-container *ngTemplateOutlet="bubble; context: { $implicit: c, root: c }" />
 
-            @for (r of c.replies; track r.id) {
-              <div class="comment reply">
-                <div class="comment-head">
-                  <strong>{{ '@' + r.username }}</strong>
-                  <span class="muted">{{ r.createdAt | date:'short' }}</span>
-                </div>
-                <p>{{ r.content }}</p>
-                @if (r.userId === auth.currentUser()?.userId) {
-                  <div class="comment-actions">
-                    <button class="link danger" (click)="remove(r.id, c.id)">Eliminar</button>
-                  </div>
+            @if (c.replies.length > 0 || replyingTo() === c.id) {
+              <ul class="replies">
+                @for (r of c.replies; track r.id) {
+                  <li><ng-container *ngTemplateOutlet="bubble; context: { $implicit: r, root: c }" /></li>
                 }
-              </div>
+                @if (replyingTo() === c.id) {
+                  <li><ng-container *ngTemplateOutlet="composer" /></li>
+                }
+              </ul>
+            }
+          </li>
+        } @empty {
+          <li class="muted">Todavía no hay comentarios. Escribe el primero.</li>
+        }
+      </ul>
+
+      @if (replyingTo() === null) { <ng-container *ngTemplateOutlet="composer" /> }
+    }
+
+    <ng-template #bubble let-c let-root="root">
+      <div class="comment">
+        <app-avatar [name]="c.username" [url]="c.userAvatarUrl" />
+        <div>
+          <div class="bubble" [class.own]="c.userId === auth.currentUser()?.userId">
+            <a [routerLink]="['/profile', c.userId]">{{ '@' + c.username }}</a>
+            <p>{{ c.content }}</p>
+          </div>
+          <div class="meta">
+            <time [attr.datetime]="c.createdAt" [title]="c.createdAt | fullDate">{{ c.createdAt | timeAgo }}</time>
+            @if (confirming() === c.id) {
+              <button type="button" (click)="confirming.set(null)">Cancelar</button>
+              <button type="button" class="danger" (click)="remove(c.id, c === root ? undefined : root.id)">Sí, eliminar</button>
+            } @else {
+              @if (c === root) { <button type="button" (click)="startReply(c.id)">Responder</button> }
+              @if (c.userId === auth.currentUser()?.userId) {
+                <button type="button" (click)="confirming.set(c.id)">Eliminar</button>
+              }
             }
           </div>
-        } @empty {
-          <p class="muted">Sé el primero en comentar.</p>
+        </div>
+      </div>
+    </ng-template>
+
+    <ng-template #composer>
+      <form [formGroup]="form" (ngSubmit)="submit()" (keydown.escape)="cancelReply()">
+        <app-avatar [name]="auth.currentUser()?.username ?? ''" [url]="users.me()?.avatarUrl" />
+        <input
+          #field
+          formControlName="content"
+          autocomplete="off"
+          maxlength="1000"
+          [placeholder]="replyingTo() ? 'Escribe una respuesta' : 'Escribe un comentario'"
+          [attr.aria-label]="replyingTo() ? 'Responder' : 'Comentar'"
+        />
+        <button type="submit" class="btn small" [disabled]="form.invalid || sending()">
+          {{ replyingTo() ? 'Responder' : 'Comentar' }}
+        </button>
+        @if (replyingTo()) {
+          <button type="button" class="btn-ghost" aria-label="Cancelar respuesta" (click)="cancelReply()"><app-icon name="close" /></button>
         }
-      }
-    </div>
+      </form>
+    </ng-template>
+
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   `,
-  styles: [`
-    .comments { margin-top: 0.75rem; border-top: 1px solid var(--border, #eee); padding-top: 0.75rem; }
-    .comment-form { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
-    .comment-form input { flex: 1; padding: 0.4rem; }
-    .comment { margin-bottom: 0.6rem; }
-    .comment p { margin: 0.2rem 0; }
-    .comment.reply { margin-left: 1.5rem; padding-left: 0.5rem; border-left: 2px solid var(--border, #eee); }
-    .comment-head { display: flex; gap: 0.5rem; align-items: baseline; font-size: 0.85rem; }
-    .comment-actions { display: flex; gap: 0.75rem; }
-    .muted { color: #888; font-size: 0.8rem; }
-    button.link { background: none; border: none; color: #1971c2; cursor: pointer; padding: 0; font-size: 0.8rem; }
-    button.link.danger { color: #c92a2a; }
-  `]
+  styleUrl: './post-comments.component.scss'
 })
-export class PostCommentsComponent {
+export class PostCommentsComponent implements OnInit {
   // input() de señal: el padre pasa el postId. Angular 18 moderno.
   postId = input.required<number>();
   // Avisamos al padre cuando cambia el conteo para que actualice su badge.
@@ -86,27 +104,44 @@ export class PostCommentsComponent {
   private commentService = inject(CommentService);
   private fb = inject(FormBuilder);
   auth = inject(AuthService);
+  users = inject(UserService);
+  private field = viewChild<ElementRef<HTMLInputElement>>('field');
 
   comments = signal<Comment[]>([]);
   loading = signal(true);
+  failed = signal(false);
+  sending = signal(false);
+  error = signal<string | null>(null);
   replyingTo = signal<number | null>(null);
+  confirming = signal<number | null>(null);
 
   form = this.fb.nonNullable.group({
     content: ['', [Validators.required, Validators.maxLength(1000)]]
   });
 
   ngOnInit() {
+    this.load();
+  }
+
+  load() {
+    this.loading.set(true);
+    this.failed.set(false);
     this.commentService.getForPost(this.postId()).subscribe({
       next: (data) => {
         this.comments.set(data);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false)
+      error: () => {
+        this.failed.set(true);
+        this.loading.set(false);
+      }
     });
   }
 
   startReply(commentId: number) {
     this.replyingTo.set(commentId);
+    // El campo aparece dentro del hilo: hay que esperar a que se pinte.
+    setTimeout(() => this.field()?.nativeElement.focus());
   }
 
   cancelReply() {
@@ -114,7 +149,9 @@ export class PostCommentsComponent {
   }
 
   submit() {
-    if (this.form.invalid) return;
+    if (this.form.invalid || this.sending()) return;
+    this.sending.set(true);
+    this.error.set(null);
 
     const parentId = this.replyingTo() ?? undefined;
     this.commentService.add(this.postId(), {
@@ -134,12 +171,19 @@ export class PostCommentsComponent {
         }
         this.form.reset();
         this.replyingTo.set(null);
+        this.sending.set(false);
         this.emitCount();
+      },
+      error: () => {
+        this.sending.set(false);
+        this.error.set('No se pudo enviar el comentario. Inténtalo de nuevo.');
       }
     });
   }
 
   remove(commentId: number, parentId?: number) {
+    this.confirming.set(null);
+    this.error.set(null);
     this.commentService.delete(commentId).subscribe({
       next: () => {
         if (parentId) {
@@ -154,7 +198,8 @@ export class PostCommentsComponent {
           this.comments.update(list => list.filter(c => c.id !== commentId));
         }
         this.emitCount();
-      }
+      },
+      error: () => this.error.set('No se pudo eliminar el comentario. Inténtalo de nuevo.')
     });
   }
 

@@ -1,75 +1,104 @@
 import { Component, inject, input, output, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
 import { PostService } from '../core/services/post.service';
 import { AuthService } from '../core/services/auth.service';
 import { Post } from '../core/models/models';
+import { AvatarComponent } from './avatar.component';
+import { IconComponent } from './icon.component';
+import { FullDatePipe, TimeAgoPipe } from './time-ago.pipe';
 import { PostCommentsComponent } from '../features/feed/post-comments.component';
 
 @Component({
   selector: 'app-post-card',
   standalone: true,
-  imports: [DatePipe, RouterLink, PostCommentsComponent],
+  imports: [RouterLink, AvatarComponent, IconComponent, FullDatePipe, TimeAgoPipe, PostCommentsComponent],
   template: `
-    <article class="post">
-      <header>
-        <a [routerLink]="['/profile', post().userId]" class="author">
-          {{ '@' + post().username }}
-        </a>
-        <span>{{ post().createdAt | date:'short' }}</span>
-      </header>
+    <article>
+      <a [routerLink]="['/profile', post().userId]" tabindex="-1" aria-hidden="true">
+        <app-avatar [name]="post().username" [url]="post().userAvatarUrl" />
+      </a>
 
-      <p class="content">
-        @for (seg of segments(post().content); track $index) {
-          @if (seg.tag) {
-            <a [routerLink]="['/search']" [queryParams]="{ q: '#' + seg.text }">#{{ seg.text }}</a>
-          } @else {
-            <span>{{ seg.text }}</span>
+      <div class="body">
+        <header>
+          <a [routerLink]="['/profile', post().userId]" class="author">{{ '@' + post().username }}</a>
+          <time [attr.datetime]="post().createdAt" [title]="post().createdAt | fullDate">{{ post().createdAt | timeAgo }}</time>
+        </header>
+
+        <p class="content">
+          @for (seg of segments(post().content); track $index) {
+            @if (seg.tag) {
+              <a [routerLink]="['/search']" [queryParams]="{ q: '#' + seg.text }">#{{ seg.text }}</a>
+            } @else {
+              <span>{{ seg.text }}</span>
+            }
           }
+        </p>
+
+        @if (post().imageUrl) {
+          <img class="post-image" [src]="imageSrc(post().imageUrl!)" [alt]="'Imagen publicada por @' + post().username" />
         }
-      </p>
 
-      @if (post().imageUrl) {
-        <img class="post-image" [src]="imageSrc(post().imageUrl!)" alt="imagen del post" />
-      }
+        <div class="post-actions">
+          <button
+            type="button"
+            class="btn-ghost like"
+            [class.liked]="post().isLikedByCurrentUser"
+            [attr.aria-pressed]="post().isLikedByCurrentUser"
+            (click)="toggleLike()"
+          >
+            <app-icon name="heart" [filled]="post().isLikedByCurrentUser" />
+            {{ post().likesCount }}<span class="sr-only"> me gusta</span>
+          </button>
+          <button type="button" class="btn-ghost" [attr.aria-expanded]="showComments()" (click)="showComments.set(!showComments())">
+            <app-icon name="comment" [filled]="showComments()" />
+            {{ post().commentsCount }}<span class="sr-only"> comentarios</span>
+          </button>
 
-      <div class="post-actions">
-        <button
-          class="like-btn"
-          [class.liked]="post().isLikedByCurrentUser"
-          (click)="toggleLike()"
-        >
-          {{ post().isLikedByCurrentUser ? 'Te gusta' : 'Me gusta' }} ({{ post().likesCount }})
-        </button>
-        <button class="comment-btn" (click)="showComments.set(!showComments())">
-          Comentarios ({{ post().commentsCount }})
-        </button>
-        @if (post().userId === auth.currentUser()?.userId) {
-          <button (click)="remove()">Eliminar</button>
+          @if (post().userId === auth.currentUser()?.userId) {
+            <span class="own">
+              @if (confirming()) {
+                <button type="button" class="btn-ghost" (click)="confirming.set(false)">Cancelar</button>
+                <button type="button" class="btn-ghost danger" (click)="remove()">Sí, eliminar</button>
+              } @else {
+                <button type="button" class="btn-ghost" aria-label="Eliminar publicación" (click)="confirming.set(true)">
+                  <app-icon name="trash" />
+                </button>
+              }
+            </span>
+          }
+        </div>
+
+        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+        @if (showComments()) {
+          <app-post-comments
+            [postId]="post().id"
+            (countChanged)="commentsCount.emit($event)"
+          />
         }
       </div>
-
-      @if (showComments()) {
-        <app-post-comments
-          [postId]="post().id"
-          (countChanged)="commentsCount.emit($event)"
-        />
-      }
     </article>
   `,
   styles: [`
-    .post { border: 1px solid var(--border, #ddd); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: var(--card, #fff); }
-    .post header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.9rem; color: #666; }
-    .author { color: #1971c2; text-decoration: none; font-weight: 600; }
-    .author:hover { text-decoration: underline; }
-    .post-image { max-width: 100%; border-radius: 8px; margin: 0.5rem 0; }
-    .content a { color: #1971c2; text-decoration: none; }
-    .content a:hover { text-decoration: underline; }
-    .post-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
-    button { padding: 0.5rem 1rem; cursor: pointer; }
-    .like-btn, .comment-btn { border: 1px solid #ccc; background: #fff; border-radius: 6px; }
-    .like-btn.liked { background: #ffe3e3; border-color: #ff8787; color: #c92a2a; font-weight: 600; }
+    :host { display: block; }
+    article { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; padding: 1.5rem 0 1rem; border-bottom: 1px solid var(--border); }
+    header { display: flex; flex-wrap: wrap; gap: .125rem .625rem; align-items: baseline; }
+    .author { color: var(--text); font-size: 1.0625rem; font-weight: 700; }
+    time { color: var(--muted); font-size: .9375rem; }
+    .content { margin-top: .125rem; font-size: 1.125rem; line-height: 1.5; white-space: pre-line; }
+    .content a { font-weight: 550; }
+    .post-image { display: block; width: 100%; max-height: 30rem; margin-top: .875rem; border-radius: 20px; background: var(--surface); object-fit: cover; }
+    .post-actions { display: flex; align-items: center; gap: .25rem; margin: .5rem 0 0 -.75rem; font-variant-numeric: tabular-nums; }
+    .own { display: flex; margin-left: auto; }
+    .like:hover { background: var(--like-soft); color: var(--like); }
+    .liked { color: var(--like); }
+    .liked app-icon { animation: beat .35s cubic-bezier(.16, 1, .3, 1); }
+    @keyframes beat { from { transform: scale(.6); } }
+    @media (max-width: 47.99rem) {
+      article { gap: .75rem; --size: 2.5rem; }
+      .content { font-size: 1.0625rem; }
+    }
   `]
 })
 export class PostCardComponent {
@@ -83,6 +112,8 @@ export class PostCardComponent {
   auth = inject(AuthService);
 
   showComments = signal(false);
+  confirming = signal(false);
+  error = signal<string | null>(null);
 
   // Las imagenes se sirven desde el backend con ruta relativa (/uploads/...).
   private apiHost = environment.apiHost;
@@ -129,8 +160,11 @@ export class PostCardComponent {
 
   remove() {
     const id = this.post().id;
+    this.confirming.set(false);
+    this.error.set(null);
     this.postService.delete(id).subscribe({
-      next: () => this.deleted.emit(id)
+      next: () => this.deleted.emit(id),
+      error: () => this.error.set('No se pudo eliminar la publicación. Inténtalo de nuevo.')
     });
   }
 }

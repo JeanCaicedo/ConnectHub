@@ -1,0 +1,112 @@
+:host {
+  --size: 2.25rem;
+  /* Del centro del avatar que abre el hilo salen los conectores de sus respuestas. */
+  --thread: 2px solid color-mix(in srgb, var(--field) 50%, var(--bg));
+
+  display: block;
+  margin-top: .75rem;
+}
+
+.skeleton { height: 4.5rem; }
+
+ul { margin: 0; padding: 0; list-style: none; }
+li { position: relative; padding-bottom: .875rem; }
+
+.comment { display: flex; gap: .625rem; }
+
+.bubble {
+  width: fit-content;
+  padding: .5rem .875rem .625rem;
+  border-radius: 6px 18px 18px;
+  background: var(--surface);
+
+  &.own { background: var(--own); }
+  a { color: var(--text); font-size: .9375rem; font-weight: 700; }
+  p { line-height: 1.45; white-space: pre-line; }
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .25rem;
+  align-items: center;
+  padding-left: .875rem;
+  color: var(--muted);
+  font-size: .875rem;
+
+  button {
+    min-height: 1.75rem;
+    padding: 0 .5rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    font-weight: 600;
+
+    &:hover { background: var(--surface); color: var(--text); }
+    &.danger { color: var(--danger); }
+  }
+}
+
+/* ── Hilo ── */
+
+.replies {
+  margin-top: .75rem;
+  padding-left: 2.875rem;
+
+  > li:last-child { padding-bottom: 0; }
+
+  /* Curva que entra en cada respuesta… */
+  > li::before {
+    content: '';
+    position: absolute;
+    top: -.75rem;
+    left: calc(-2.875rem + var(--size) / 2 - 1px);
+    width: 1.5rem;
+    height: calc(.75rem + var(--size) / 2);
+    border-bottom: var(--thread);
+    border-left: var(--thread);
+    border-bottom-left-radius: 14px;
+  }
+  /* …y tramo recto hasta la siguiente. */
+  > li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(-2.875rem + var(--size) / 2 - 1px);
+    border-left: var(--thread);
+  }
+}
+
+/* Del avatar que abre el hilo a la primera respuesta. */
+.has-replies > .comment {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--size) + .25rem);
+    bottom: 0;
+    left: calc(var(--size) / 2 - 1px);
+    border-left: var(--thread);
+  }
+}
+
+/* ── Escribir ── */
+
+form {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+
+  input { flex: 1; min-width: 0; min-height: 2.5rem; padding-block: .375rem; border-radius: 6px 18px 18px; }
+  .btn-ghost { padding: 0 .5rem; }
+}
+
+@media (max-width: 30rem) {
+  :host { --size: 2rem; }
+  form { flex-wrap: wrap; }
+  form .btn { margin-left: auto; }
+  form input { flex-basis: calc(100% - 3rem); }
+}
