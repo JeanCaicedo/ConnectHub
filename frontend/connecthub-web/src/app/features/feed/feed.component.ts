@@ -1,127 +1,122 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { PostService } from '../../core/services/post.service';
 import { AuthService } from '../../core/services/auth.service';
+import { UserService } from '../../core/services/user.service';
 import { Post } from '../../core/models/models';
 import { PostCardComponent } from '../../shared/post-card.component';
-import { NotificationsBellComponent } from '../../shared/notifications-bell.component';
-import { ThemeService } from '../../core/services/theme.service';
+import { AvatarComponent } from '../../shared/avatar.component';
+import { IconComponent } from '../../shared/icon.component';
 
 @Component({
   selector: 'app-feed',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PostCardComponent, NotificationsBellComponent],
+  imports: [ReactiveFormsModule, RouterLink, PostCardComponent, AvatarComponent, IconComponent],
   template: `
-    <div class="feed-container">
-      <header class="top-bar">
-        <h2>Hola, {{ auth.currentUser()?.username }}</h2>
-        <nav>
-          <app-notifications-bell />
-          <a routerLink="/search">Buscar</a>
-          <a [routerLink]="['/profile', auth.currentUser()?.userId]">Mi perfil</a>
-          <a routerLink="/dashboard">Dashboard</a>
-          <button class="theme-btn" (click)="theme.toggle()" aria-label="Cambiar tema">
-            {{ theme.theme() === 'dark' ? '☀️' : '🌙' }}
-          </button>
-          <button (click)="logout()">Cerrar sesión</button>
-        </nav>
-      </header>
+    <div class="page">
+      <h1>¿Qué hay de nuevo?</h1>
 
-      <section class="new-post">
-        <h3>Nuevo post</h3>
-        <form [formGroup]="form" (ngSubmit)="createPost()">
+      <form class="composer" [formGroup]="form" (ngSubmit)="createPost()">
+        <app-avatar [name]="auth.currentUser()?.username ?? ''" [url]="users.me()?.avatarUrl" />
+        <div class="box">
           <textarea
             formControlName="content"
-            placeholder="¿Qué estás pensando?"
-            rows="3"
+            aria-label="Nueva publicación"
+            placeholder="Cuenta en qué andas. Los #hashtags se enlazan solos."
+            maxlength="1000"
+            rows="2"
           ></textarea>
 
-          <div class="upload-row">
-            <input type="file" accept="image/*" (change)="onFileSelected($event)" />
-            @if (previewUrl()) {
-              <div class="preview">
-                <img [src]="previewUrl()!" alt="preview" />
-                <button type="button" class="link" (click)="clearImage()">Quitar</button>
-              </div>
+          @if (previewUrl()) {
+            <div class="preview">
+              <img [src]="previewUrl()!" alt="Imagen elegida para la publicación" />
+              <button type="button" class="btn small" (click)="clearImage()"><app-icon name="close" />Quitar</button>
+            </div>
+          }
+
+          <div class="tools">
+            <label class="btn-ghost attach" title="JPG, PNG o WebP de hasta 5 MB">
+              <app-icon name="image" />Añadir foto
+              <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" (change)="onFileSelected($event)" />
+            </label>
+            @if (form.controls.content.value.length > 0) {
+              <span class="count">{{ form.controls.content.value.length }}/1000</span>
             }
+            <button type="submit" class="btn small" [disabled]="form.invalid || publishing()">
+              {{ publishing() ? 'Publicando…' : 'Publicar' }}
+            </button>
           </div>
-
-          @if (error()) {
-            <p class="error">{{ error() }}</p>
-          }
-
-          <button type="submit" [disabled]="form.invalid || publishing()">
-            {{ publishing() ? 'Publicando...' : 'Publicar' }}
-          </button>
-        </form>
-      </section>
-
-      <section class="posts">
-        <div class="feed-toggle">
-          <button [class.active]="scope() === 'global'" (click)="setScope('global')">Feed global</button>
-          <button [class.active]="scope() === 'mine'" (click)="setScope('mine')">Mi feed</button>
         </div>
+      </form>
 
-        @if (loading()) {
-          <p>Cargando...</p>
-        } @else if (posts().length === 0) {
-          <p>
-            @if (scope() === 'mine') {
-              Aún no sigues a nadie o no han publicado. ¡Explora y sigue gente!
-            } @else {
-              No hay posts todavía. ¡Sé el primero!
-            }
-          </p>
-        } @else {
-          @for (post of posts(); track post.id) {
-            <app-post-card
-              [post]="post"
-              (deleted)="onDeleted($event)"
-              (commentsCount)="onCommentsCount(post.id, $event)"
-            />
-          }
-          @if (loadingMore()) { <p class="loading-more">Cargando más...</p> }
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+
+      <div class="tabs" role="group" aria-label="Qué publicaciones ver">
+        <button type="button" [attr.aria-pressed]="scope() === 'global'" (click)="setScope('global')">De todos</button>
+        <button type="button" [attr.aria-pressed]="scope() === 'mine'" (click)="setScope('mine')">De quienes sigo</button>
+      </div>
+
+      @if (loading()) {
+        <p class="sr-only" role="status">Cargando publicaciones</p>
+        @for (i of [1, 2, 3]; track i) {
+          <div class="ghost" aria-hidden="true">
+            <div class="skeleton"></div>
+            <div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+          </div>
         }
+      } @else if (failed()) {
+        <div class="empty">
+          <h2>No pudimos cargar las publicaciones</h2>
+          <p>Revisa tu conexión y vuelve a intentarlo.</p>
+          <button type="button" class="btn" (click)="loadPosts()">Reintentar</button>
+        </div>
+      } @else if (posts().length === 0) {
+        <div class="empty">
+          @if (scope() === 'mine') {
+            <h2>Aquí verás a quienes sigues</h2>
+            <p>Todavía no sigues a nadie, o no han publicado nada.</p>
+            <a class="btn" routerLink="/search">Buscar personas</a>
+          } @else {
+            <h2>Nadie ha publicado todavía</h2>
+            <p>Escribe arriba y abre tú la conversación.</p>
+          }
+        </div>
+      } @else {
+        @for (post of posts(); track post.id) {
+          <app-post-card
+            [post]="post"
+            (deleted)="onDeleted($event)"
+            (commentsCount)="onCommentsCount(post.id, $event)"
+          />
+        }
+        @if (loadingMore()) { <p class="loading-more" role="status">Cargando más publicaciones…</p> }
+      }
 
-        <!-- Centinela: cuando entra en viewport, cargamos la siguiente página -->
-        <div #sentinel></div>
-      </section>
+      <!-- Centinela: cuando entra en viewport, cargamos la siguiente página -->
+      <div #sentinel></div>
     </div>
   `,
-  styles: [`
-    .feed-container { max-width: 600px; margin: 2rem auto; padding: 1rem; }
-    .top-bar { display: flex; justify-content: space-between; align-items: center; }
-    .top-bar nav { display: flex; gap: 1rem; align-items: center; }
-    .top-bar nav a { color: #1971c2; text-decoration: none; }
-    section { margin-top: 2rem; }
-    textarea { width: 100%; padding: 0.5rem; resize: vertical; }
-    button { padding: 0.5rem 1rem; cursor: pointer; }
-    .feed-toggle { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
-    .feed-toggle button { border: 1px solid #ccc; background: #fff; border-radius: 6px; }
-    .feed-toggle button.active { background: #1971c2; color: #fff; border-color: #1971c2; }
-    .theme-btn { background: none; border: none; font-size: 1.1rem; cursor: pointer; }
-    .loading-more { text-align: center; color: var(--muted, #888); }
-    .upload-row { margin: 0.5rem 0; }
-    .preview { margin-top: 0.5rem; }
-    .preview img { max-width: 200px; border-radius: 8px; display: block; }
-    button.link { background: none; border: none; color: #c92a2a; cursor: pointer; padding: 0.25rem 0; }
-    .error { color: #c92a2a; }
-  `]
+  styleUrl: './feed.component.scss'
 })
 export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
   private postService = inject(PostService);
   private fb = inject(FormBuilder);
   auth = inject(AuthService);
-  theme = inject(ThemeService);
+  users = inject(UserService);
 
   @ViewChild('sentinel') sentinel?: ElementRef<HTMLElement>;
   private observer?: IntersectionObserver;
+  private request?: Subscription;
 
   posts = signal<Post[]>([]);
   loading = signal(true);
   loadingMore = signal(false);
+  failed = signal(false);
   hasMore = signal(false);
   page = signal(1);
   scope = signal<'global' | 'mine'>('global');
@@ -160,6 +155,8 @@ export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
   // Carga (o recarga) desde la página 1.
   loadPosts() {
     this.loading.set(true);
+    this.loadingMore.set(false);
+    this.failed.set(false);
     this.page.set(1);
     this.fetch(1, data => {
       this.posts.set(data.items);
@@ -184,12 +181,16 @@ export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
       ? this.postService.getFeed(page)
       : this.postService.getAll(page);
 
-    req.subscribe({
+    // Al cambiar de pestaña, la respuesta que estuviera en camino ya no sirve.
+    this.request?.unsubscribe();
+    this.request = req.subscribe({
       next: (data) => {
         this.hasMore.set(data.hasMore);
         done(data);
       },
       error: () => {
+        // Si falla una página siguiente, lo ya cargado sigue en pantalla.
+        this.failed.set(this.loading());
         this.loading.set(false);
         this.loadingMore.set(false);
       }
@@ -198,13 +199,19 @@ export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] ?? null;
+    const file = input.files?.[0];
+    // Sin esto, volver a elegir la misma foto después de quitarla no avisa.
+    input.value = '';
+    if (!file) return;
+    this.clearImage();
     this.selectedFile.set(file);
     // Preview local con object URL (sin subir todavía al servidor).
-    this.previewUrl.set(file ? URL.createObjectURL(file) : null);
+    this.previewUrl.set(URL.createObjectURL(file));
   }
 
   clearImage() {
+    const url = this.previewUrl();
+    if (url) URL.revokeObjectURL(url);
     this.selectedFile.set(null);
     this.previewUrl.set(null);
   }
@@ -251,12 +258,5 @@ export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
     this.posts.update(curr =>
       curr.map(p => (p.id === postId ? { ...p, commentsCount: count } : p))
     );
-  }
-
-  private router = inject(Router);
-
-  logout() {
-    this.auth.logout();
-    this.router.navigate(['/login']);
   }
 }

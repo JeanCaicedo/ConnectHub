@@ -14,24 +14,27 @@ export const routes: Routes = [
     canActivate: [guestGuard]
   },
   {
-    path: 'feed',
-    loadComponent: () => import('./features/feed/feed.component').then(m => m.FeedComponent),
-    canActivate: [authGuard]
-  },
-  {
-    path: 'profile/:id',
-    loadComponent: () => import('./features/profile/profile.component').then(m => m.ProfileComponent),
-    canActivate: [authGuard]
-  },
-  {
-    path: 'dashboard',
-    loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent),
-    canActivate: [authGuard]
-  },
-  {
-    path: 'search',
-    loadComponent: () => import('./features/search/search.component').then(m => m.SearchComponent),
-    canActivate: [authGuard]
+    path: '',
+    loadComponent: () => import('./shared/shell.component').then(m => m.ShellComponent),
+    canActivate: [authGuard],
+    children: [
+      {
+        path: 'feed',
+        loadComponent: () => import('./features/feed/feed.component').then(m => m.FeedComponent)
+      },
+      {
+        path: 'profile/:id',
+        loadComponent: () => import('./features/profile/profile.component').then(m => m.ProfileComponent)
+      },
+      {
+        path: 'dashboard',
+        loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent)
+      },
+      {
+        path: 'search',
+        loadComponent: () => import('./features/search/search.component').then(m => m.SearchComponent)
+      }
+    ]
   },
   { path: '**', redirectTo: 'feed' }
 ];

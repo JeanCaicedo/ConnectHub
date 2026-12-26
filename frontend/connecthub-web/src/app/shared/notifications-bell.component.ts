@@ -1,61 +1,89 @@
-import { Component, OnDestroy, OnInit, effect, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, effect, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { NotificationService } from '../core/services/notification.service';
 import { Notification } from '../core/models/models';
+import { AvatarComponent } from './avatar.component';
+import { IconComponent, IconName } from './icon.component';
+import { FullDatePipe, TimeAgoPipe } from './time-ago.pipe';
 
 @Component({
   selector: 'app-notifications-bell',
   standalone: true,
+  imports: [AvatarComponent, IconComponent, FullDatePipe, TimeAgoPipe],
   template: `
-    <div class="bell-wrap">
-      <button class="bell" (click)="toggle()" aria-label="Notificaciones">
-        🔔
-        @if (notif.unreadCount() > 0) {
-          <span class="badge">{{ notif.unreadCount() }}</span>
-        }
-      </button>
-
-      @if (open()) {
-        <div class="dropdown">
-          <div class="dropdown-head">
-            <strong>Notificaciones</strong>
-            <button class="link" (click)="notif.markAllRead()">Marcar todas leídas</button>
-          </div>
-          @for (n of notif.notifications(); track n.id) {
-            <div class="item" [class.unread]="!n.isRead" (click)="onClick(n)">
-              {{ text(n) }}
-            </div>
-          } @empty {
-            <div class="item muted">No tienes notificaciones.</div>
-          }
-        </div>
+    <button #trigger class="nav-item" type="button" (click)="toggle()"
+            [attr.aria-expanded]="open()" aria-controls="notificaciones">
+      <app-icon name="bell" />
+      <span>Notificaciones</span>
+      @if (notif.unreadCount() > 0) {
+        <span class="badge">{{ notif.unreadCount() }}<span class="sr-only"> sin leer</span></span>
       }
+    </button>
 
+    @if (open()) {
+      <section class="panel" id="notificaciones" aria-labelledby="notificaciones-titulo" (keydown.escape)="close()">
+        <div class="panel-head">
+          <h2 id="notificaciones-titulo">Notificaciones</h2>
+          <button class="btn-ghost" type="button" (click)="close()" aria-label="Cerrar notificaciones">
+            <app-icon name="close" />
+          </button>
+        </div>
+        @if (notif.unreadCount() > 0) {
+          <button class="btn-ghost read-all" type="button" (click)="notif.markAllRead()">
+            <app-icon name="check" />Marcar todas como leídas
+          </button>
+        }
+        <ul>
+          @for (n of notif.notifications(); track n.id) {
+            <li>
+              <button class="item" type="button" [class.unread]="!n.isRead" (click)="onClick(n)">
+                <span class="face">
+                  <app-avatar [name]="n.fromUsername" [url]="n.fromUserAvatarUrl" />
+                  <span class="kind" [class]="n.type"><app-icon [name]="icons[n.type]" [filled]="n.type !== 'Follow'" /></span>
+                </span>
+                <span class="text">
+                  <span><strong>{{ '@' + n.fromUsername }}</strong> {{ action(n) }}</span>
+                  <time [attr.datetime]="n.createdAt" [title]="n.createdAt | fullDate">{{ n.createdAt | timeAgo }}</time>
+                </span>
+                @if (!n.isRead) { <span class="dot"><span class="sr-only">Sin leer</span></span> }
+              </button>
+            </li>
+          } @empty {
+            <li class="empty">
+              <p>Aquí verás quién te sigue, comenta o le da me gusta a lo que publicas.</p>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <!-- La región existe siempre: así el lector de pantalla anuncia lo que entra en ella. -->
+    <div role="status">
       @if (toast(); as t) {
-        <div class="toast">{{ text(t) }}</div>
+        <div class="toast" [class.sr-only]="open()">
+          <app-avatar [name]="t.fromUsername" [url]="t.fromUserAvatarUrl" />
+          <span><strong>{{ '@' + t.fromUsername }}</strong> {{ action(t) }}</span>
+        </div>
       }
     </div>
   `,
-  styles: [`
-    .bell-wrap { position: relative; }
-    .bell { position: relative; background: none; border: none; font-size: 1.3rem; cursor: pointer; }
-    .badge { position: absolute; top: -4px; right: -6px; background: #c92a2a; color: #fff; border-radius: 10px; font-size: 0.7rem; padding: 0 5px; }
-    .dropdown { position: absolute; right: 0; top: 2rem; width: 280px; background: var(--card, #fff); border: 1px solid var(--border, #ddd); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12); z-index: 20; max-height: 360px; overflow-y: auto; }
-    .dropdown-head { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--border, #eee); }
-    .item { padding: 0.6rem 0.75rem; cursor: pointer; font-size: 0.9rem; border-bottom: 1px solid var(--border, #f2f2f2); }
-    .item:hover { background: rgba(25,113,194,.08); }
-    .item.unread { background: rgba(25,113,194,.12); font-weight: 600; }
-    .item.muted { color: #888; cursor: default; }
-    .link { background: none; border: none; color: #1971c2; cursor: pointer; font-size: 0.75rem; }
-    .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: #1971c2; color: #fff; padding: 0.75rem 1rem; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.2); z-index: 50; }
-  `]
+  styleUrl: './notifications-bell.component.scss'
 })
 export class NotificationsBellComponent implements OnInit, OnDestroy {
   notif = inject(NotificationService);
   private router = inject(Router);
 
-  open = signal(false);
+  // En pantallas anchas el panel cabe al lado del contenido y arranca abierto;
+  // en las demás se abre encima, a petición.
+  private wide = window.matchMedia('(min-width: 75rem)');
+  private onWideChange = () => this.open.set(this.wide.matches);
+
+  open = signal(this.wide.matches);
   toast = signal<Notification | null>(null);
+  private toastTimer?: ReturnType<typeof setTimeout>;
+  private trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
+
+  icons: Record<Notification['type'], IconName> = { Like: 'heart', Comment: 'comment', Follow: 'user' };
 
   constructor() {
     // effect(): reacciona cuando llega una notificación en vivo y muestra el toast.
@@ -65,7 +93,8 @@ export class NotificationsBellComponent implements OnInit, OnDestroy {
         this.toast.set(latest);
         // Ya mostrada: si no, el toast volvería a salir al regresar a esta vista.
         this.notif.latest.set(null);
-        setTimeout(() => this.toast.set(null), 4000);
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => this.toast.set(null), 4000);
       }
       // En Angular 18, un effect que escribe en señales tiene que pedirlo (si no, NG0600).
     }, { allowSignalWrites: true });
@@ -74,30 +103,35 @@ export class NotificationsBellComponent implements OnInit, OnDestroy {
   ngOnInit() {
     this.notif.load();
     this.notif.startConnection();
+    this.wide.addEventListener('change', this.onWideChange);
   }
 
   ngOnDestroy() {
-    // No cerramos la conexión aquí: el servicio es singleton y otras vistas
-    // (perfil, dashboard) también muestran la campana.
+    // No cerramos la conexión aquí: es del servicio, que la cierra al salir de la sesión.
+    this.wide.removeEventListener('change', this.onWideChange);
   }
 
   toggle() {
     this.open.update(v => !v);
   }
 
-  text(n: Notification): string {
-    const who = '@' + n.fromUsername;
+  close() {
+    this.open.set(false);
+    this.trigger().nativeElement.focus();
+  }
+
+  action(n: Notification): string {
     switch (n.type) {
-      case 'Like': return `${who} le dio me gusta a tu publicación`;
-      case 'Comment': return `${who} comentó tu publicación`;
-      case 'Follow': return `${who} empezó a seguirte`;
-      default: return `${who} interactuó contigo`;
+      case 'Like': return 'le dio me gusta a tu publicación';
+      case 'Comment': return 'comentó tu publicación';
+      case 'Follow': return 'empezó a seguirte';
+      default: return 'interactuó contigo';
     }
   }
 
   onClick(n: Notification) {
     if (!n.isRead) this.notif.markRead(n.id);
-    this.open.set(false);
+    if (!this.wide.matches) this.open.set(false);
     // Sin página de detalle de post: Follow lleva al perfil, el resto al feed.
     if (n.type === 'Follow') {
       this.router.navigate(['/profile', n.fromUserId]);
