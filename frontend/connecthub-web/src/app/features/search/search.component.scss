@@ -1,0 +1,33 @@
+form {
+  position: relative;
+  display: flex;
+  gap: .625rem;
+  margin-top: 1.25rem;
+
+  > app-icon { position: absolute; top: .8125rem; left: 1rem; color: var(--muted); pointer-events: none; }
+  input { min-height: 3rem; padding-left: 3rem; border-radius: 999px; }
+  .btn { min-height: 3rem; }
+}
+
+.skeleton { height: 5rem; margin-top: 1rem; }
+
+h2 { margin-top: 2rem; }
+.empty h2 { margin-top: 0; }
+
+ul { margin: .5rem -.75rem 0; padding: 0; list-style: none; }
+
+li a {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  padding: .75rem;
+  border-radius: 16px;
+  color: var(--text);
+  text-decoration: none;
+
+  &:hover { background: var(--surface); }
+  strong, .bio { display: block; }
+  .bio { color: var(--muted); font-size: .9375rem; line-height: 1.35; }
+}
+
+.none { margin-top: .5rem; }

@@ -1,0 +1,60 @@
+.head-ghost { height: 9rem; }
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.25rem;
+
+  .btn app-icon { width: 1.125rem; height: 1.125rem; }
+}
+
+.identity { flex: 1; min-width: 10rem; }
+
+.photo {
+  --size: 6.5rem;
+  position: relative;
+
+  label {
+    position: absolute;
+    right: -.25rem;
+    bottom: -.25rem;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 3px solid var(--bg);
+    border-radius: 50%;
+    background: var(--primary);
+    color: var(--on-primary);
+    cursor: pointer;
+
+    &:hover { background: var(--primary-hover); }
+    &:focus-within { outline: 3px solid var(--focus); }
+  }
+}
+
+.bio { margin-top: 1.25rem; font-size: 1.125rem; white-space: pre-line; }
+
+.bio-edit {
+  display: grid;
+  gap: .5rem;
+  margin-top: 1.25rem;
+
+  label { font-weight: 650; }
+  textarea { resize: vertical; }
+  > div { display: flex; justify-content: end; gap: .5rem; }
+}
+
+.error { margin-top: 1rem; }
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1.75rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+
+  strong { color: var(--text); font-size: 1.25rem; font-weight: 750; }
+}
