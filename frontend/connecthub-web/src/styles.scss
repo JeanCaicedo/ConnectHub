@@ -1,25 +1,87 @@
-/* Estilos globales + variables de tema (claro/oscuro) */
+/* Estilos globales: tipografía, variables de tema (claro/oscuro) y las piezas que
+   comparten todas las vistas (botones, campos, avisos, cabecera de página). */
 
-:root {
-  --bg: #f5f6f8;
-  --text: #1a1a1a;
-  --card: #ffffff;
-  --border: #e0e0e0;
-  --muted: #888888;
+/* Gabarito, licencia SIL OFL 1.1 (public/fonts/OFL.txt) */
+@font-face {
+  font-family: 'Gabarito';
+  src: url('/fonts/gabarito-latin.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+body {
+  --bg: #ffffff;
+  --surface: #f3f5f4;
+  --surface-strong: #e7ebe9;
+  --border: #dfe4e2;
+  --field: #868e8b;
+  --text: #1a1c1e;
+  --muted: #59605f;
+
+  --brand: #ffcb2f;
+  --on-brand: #1a1c1e;
+  --rail: var(--brand);
+  --rail-text: #1a1c1e;
+  --rail-hover: #ffdc74;
+  --rail-active: #1a1c1e;
+  --rail-active-text: #ffdc74;
+
+  --primary: #1a1c1e;
+  --on-primary: #ffffff;
+  --primary-hover: #3a3e42;
+
+  --link: #006e6b;
+  --like: #d11a55;
+  --like-soft: #fde8ee;
+  --danger: #b3261e;
+  --danger-soft: #fdeceb;
+  --own: #fff1c2;
+  --focus: #006e6b;
+  --shadow: 0 12px 32px -8px rgb(26 28 30 / .22);
 }
 
 body.dark {
-  --bg: #15181c;
-  --text: #e6e6e6;
-  --card: #1e2228;
-  --border: #333a42;
-  --muted: #9aa4ad;
+  --bg: #141719;
+  --surface: #1f2427;
+  --surface-strong: #2c3337;
+  --border: #30373b;
+  --field: #75807f;
+  --text: #eff2f0;
+  --muted: #a6b0ae;
+
+  --rail: #1b1f22;
+  --rail-text: #eff2f0;
+  --rail-hover: #2a3034;
+  --rail-active: #ffcb2f;
+  --rail-active-text: #1a1c1e;
+
+  --primary: #ffcb2f;
+  --on-primary: #1a1c1e;
+  --primary-hover: #ffdc74;
+
+  --link: #5cd0c6;
+  --like: #ff7a9f;
+  --like-soft: #42202c;
+  --danger: #ff9389;
+  --danger-soft: #42211f;
+  --own: #3d3416;
+  --focus: #ffcb2f;
+  --shadow: 0 16px 40px -8px rgb(0 0 0 / .6);
 }
+
+html {
+  /* Barra de desplazamiento y controles nativos del color del tema. */
+  color-scheme: light;
+
+  &:has(body.dark) { color-scheme: dark; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
 
 html, body {
   margin: 0;
   padding: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: 'Gabarito', system-ui, sans-serif;
 }
 
 /* El fondo va solo en body, que es donde se aplica el tema oscuro. Si html tuviera
@@ -27,13 +89,219 @@ html, body {
 body {
   background: var(--bg);
   color: var(--text);
-  transition: background 0.2s ease, color 0.2s ease;
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Inputs y textareas heredan el tema */
-input, textarea {
-  background: var(--card);
+::selection { background: var(--brand); color: var(--on-brand); }
+
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 1.625rem; font-weight: 800; letter-spacing: -.01em; }
+h2 { font-size: 1.125rem; font-weight: 700; }
+p { margin: 0; text-wrap: pretty; }
+
+a { color: var(--link); text-decoration: none; text-underline-offset: .2em; }
+a:hover { text-decoration: underline; }
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/* ── Botones ── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background-color .15s, border-color .15s, color .15s;
+
+  &:hover:not(:disabled) { background: var(--primary-hover); }
+  &:disabled { background: var(--surface-strong); color: var(--muted); cursor: not-allowed; }
+
+  &.outline {
+    background: transparent;
+    border-color: var(--field);
+    color: var(--text);
+    &:hover:not(:disabled) { background: var(--surface); border-color: var(--text); }
+  }
+  &.small { min-height: 2.25rem; padding: 0 1rem; font-size: .9375rem; }
+}
+
+/* Acción secundaria: icono con o sin texto, sin caja hasta que se apunta. */
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  min-height: 2.25rem;
+  padding: 0 .75rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: .9375rem;
+  font-weight: 550;
+  transition: background-color .15s, color .15s;
+
+  &:hover { background: var(--surface); color: var(--text); }
+  &.danger { color: var(--danger); }
+  &.danger:hover { background: var(--danger-soft); color: var(--danger); }
+}
+
+/* ── Navegación ── (la usan el marco y el botón de notificaciones) */
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  min-height: 2.875rem;
+  padding: 0 .875rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--rail-text);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  transition: background-color .15s;
+
+  &:hover { background: var(--rail-hover); text-decoration: none; }
+  &.active { background: var(--rail-active); color: var(--rail-active-text); }
+}
+
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .nav-item {
+    justify-content: center;
+    width: 2.875rem;
+    padding: 0;
+
+    > span:not(.badge) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: .125rem;
+    min-height: 3.25rem;
+    padding: 0;
+    border-radius: 16px;
+    font-size: .6875rem;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 22.99rem) {
+  .nav-item { font-size: .625rem; letter-spacing: -.02em; }
+}
+
+/* ── Campos ── */
+
+input:not([type='file']), textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .625rem .875rem;
+  background: var(--bg);
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 1.5px solid var(--field);
+  border-radius: 12px;
+  font: inherit;
+  caret-color: var(--like);
+  transition: border-color .15s;
+
+  &::placeholder { color: var(--muted); opacity: 1; }
+  &:hover { border-color: var(--muted); }
+  &:focus-visible { outline-offset: 0; border-color: var(--focus); }
+}
+
+/* Formulario de acceso y de registro. */
+.auth-form {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 24rem;
+
+  h1 { font-size: 2.25rem; letter-spacing: -.02em; }
+  h1 + .muted { margin-bottom: .75rem; font-size: 1.125rem; }
+  label { display: block; margin-bottom: .375rem; font-weight: 650; }
+  .field-error { color: var(--danger); font-size: .9375rem; }
+  .field-error:not(:empty) { margin-top: .375rem; }
+  [aria-invalid='true'] { border-color: var(--danger); }
+  a { font-weight: 650; text-decoration: underline; }
+}
+
+/* ── Piezas de página ── */
+
+.page {
+  width: 100%;
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4rem;
+}
+
+.muted { color: var(--muted); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.error {
+  padding: .625rem .875rem;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: .9375rem;
+}
+
+/* Vista vacía o con error: qué pasa y qué se puede hacer. */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: .5rem;
+  padding: 3.5rem 1rem;
+  text-align: center;
+
+  p { max-width: 38ch; color: var(--muted); }
+  .btn { margin-top: .75rem; }
+}
+
+/* Silueta de lo que está cargando. */
+.skeleton {
+  border-radius: 12px;
+  background: var(--surface-strong);
+  animation: pulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes pulse { to { opacity: .45; } }
+
+@media (max-width: 47.99rem) {
+  .page { padding: 1rem 1rem 6.5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
 }
