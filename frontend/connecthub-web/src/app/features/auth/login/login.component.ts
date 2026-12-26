@@ -2,46 +2,44 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { AuthFrameComponent } from '../auth-frame.component';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, AuthFrameComponent],
   template: `
-    <div class="auth-container">
-      <h2>Iniciar sesión</h2>
+    <app-auth-frame>
+      <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+        <h1>Hola de nuevo</h1>
+        <p class="muted">Entra para seguir la conversación.</p>
 
-      <form [formGroup]="form" (ngSubmit)="onSubmit()">
-        <label>
-          Email
-          <input type="email" formControlName="email" />
-        </label>
+        <div>
+          <label for="email">Correo</label>
+          <input id="email" type="email" formControlName="email" autocomplete="email"
+                 [attr.aria-invalid]="invalid('email')" aria-describedby="email-error" />
+          <p class="field-error" id="email-error">@if (invalid('email')) { Escribe un correo válido, como nombre&#64;ejemplo.com. }</p>
+        </div>
 
-        <label>
-          Contraseña
-          <input type="password" formControlName="password" />
-        </label>
+        <div>
+          <label for="password">Contraseña</label>
+          <input id="password" type="password" formControlName="password" autocomplete="current-password"
+                 [attr.aria-invalid]="invalid('password')" aria-describedby="password-error" />
+          <p class="field-error" id="password-error">@if (invalid('password')) { La contraseña tiene al menos 6 caracteres. }</p>
+        </div>
 
         @if (error()) {
-          <p class="error">{{ error() }}</p>
+          <p class="error" role="alert">{{ error() }}</p>
         }
 
-        <button type="submit" [disabled]="form.invalid || loading()">
-          {{ loading() ? 'Entrando...' : 'Entrar' }}
+        <button type="submit" class="btn" [disabled]="loading()">
+          {{ loading() ? 'Entrando…' : 'Entrar' }}
         </button>
-      </form>
 
-      <p>¿No tienes cuenta? <a routerLink="/register">Regístrate</a></p>
-    </div>
-  `,
-  styles: [`
-    .auth-container { max-width: 400px; margin: 4rem auto; padding: 2rem; }
-    form { display: flex; flex-direction: column; gap: 1rem; }
-    label { display: flex; flex-direction: column; gap: 0.25rem; }
-    input { padding: 0.5rem; }
-    button { padding: 0.75rem; cursor: pointer; }
-    .error { color: red; }
-  `]
+        <p>¿No tienes cuenta? <a routerLink="/register">Regístrate</a></p>
+      </form>
+    </app-auth-frame>
+  `
 })
 export class LoginComponent {
   private fb = inject(FormBuilder);
@@ -56,8 +54,17 @@ export class LoginComponent {
     password: ['', [Validators.required, Validators.minLength(6)]]
   });
 
+  invalid(name: keyof typeof this.form.controls): boolean {
+    const control = this.form.controls[name];
+    return control.touched && control.invalid;
+  }
+
   onSubmit() {
-    if (this.form.invalid) return;
+    if (this.form.invalid) {
+      // Muestra qué falta en cada campo.
+      this.form.markAllAsTouched();
+      return;
+    }
 
     this.loading.set(true);
     this.error.set(null);
