@@ -2,13 +2,13 @@
 
 ConnectHub es una mini red social full-stack construida con ASP.NET Core 8, Angular 18 y SQL Server. Cubre el flujo de una app social real: autenticación, posts con imágenes, likes, comentarios anidados, follows, feed personalizado, notificaciones en tiempo real, dashboard de estadísticas, hashtags y búsqueda.
 
-![Feed con una notificación en vivo](docs/feed.png)
+![Feed con el panel de notificaciones en vivo](docs/feed.webp)
 
-| Notificaciones | Comentarios | Dashboard |
+| Comentarios | Dashboard | Tema oscuro |
 |---|---|---|
-| ![Lista de notificaciones](docs/notificaciones.png) | ![Hilo de comentarios](docs/comentarios.png) | ![Dashboard de estadísticas](docs/dashboard.png) |
+| ![Hilo de comentarios con respuestas](docs/comentarios.webp) | ![Dashboard de estadísticas](docs/dashboard.webp) | ![Feed en el tema oscuro](docs/tema-oscuro.webp) |
 
-Las capturas usan datos de prueba.
+Las capturas usan datos de prueba: las personas y las publicaciones son inventadas.
 
 ## Características
 
@@ -18,12 +18,13 @@ Las capturas usan datos de prueba.
 - Comentarios anidados (un nivel de respuesta) con contadores y borrado del hilo.
 - Follows con perfiles públicos y conteo de seguidores y seguidos.
 - Feed personalizado: timeline global o solo de las personas que sigues.
-- Subida de imágenes (JPG, PNG o WebP de hasta 5 MB) para posts y avatares, además de bio editable.
-- Notificaciones en tiempo real por SignalR para likes, comentarios y follows, con badge de no leídas, dropdown y toast en vivo.
+- Subida de imágenes (JPG, PNG o WebP de hasta 5 MB) para posts y avatares, además de bio editable. Quien no sube foto tiene un avatar dibujado a partir de su nombre de usuario.
+- Notificaciones en tiempo real por SignalR para likes, comentarios y follows, con badge de no leídas, panel lateral y toast en vivo.
 - Dashboard de estadísticas: posts por día, likes recibidos, crecimiento de seguidores, top posts y tasa de engagement, renderizados con gráficos.
 - Hashtags parseados automáticamente del contenido de los posts, y búsqueda sobre posts, hashtags y usuarios.
 - Paginación con infinite scroll en el feed.
 - Tema claro y oscuro con persistencia.
+- Interfaz adaptable de 320 px a pantallas anchas y manejable con el teclado.
 
 ## Stack tecnológico
 
@@ -53,7 +54,7 @@ backend/ConnectHub.API/
 frontend/connecthub-web/src/app/
   core/          singletons: services, guards, interceptors, models
   features/      áreas funcionales: auth, feed, profile, dashboard, search
-  shared/        componentes reutilizables (post card, campana de notificaciones)
+  shared/        marco con la navegación, post card, notificaciones, avatar, iconos y fechas
 ```
 
 Los controllers usan el `DbContext` directamente para consultar y guardar; por ejemplo, la creación de posts con sus hashtags y los comentarios están en `PostsController`. En `Services/` está lo que se comparte entre controllers: guardar imágenes y crear notificaciones. Cada respuesta se proyecta a un DTO para no devolver nunca entidades EF directamente. El frontend usa standalone components con signals para el estado local, y guards e interceptors funcionales.
@@ -139,4 +140,4 @@ El proyecto no está desplegado. `.github/workflows/deploy.yml` está preparado 
 
 ## Licencia
 
-[MIT](LICENSE)
+[MIT](LICENSE). La tipografía [Gabarito](https://github.com/naipefoundry/gabarito) se distribuye con el proyecto bajo la [SIL Open Font License](frontend/connecthub-web/public/fonts/OFL.txt).
