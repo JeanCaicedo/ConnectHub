@@ -46,7 +46,7 @@ const COLORS = {
         </div>
       } @else if (e) {
         <dl class="totals">
-          <div class="lead"><dt>interacciones de media por publicación</dt><dd>{{ format(e.engagementRate) }}</dd></div>
+          <div class="lead"><dt>interacciones en promedio por publicación</dt><dd>{{ format(e.engagementRate) }}</dd></div>
           <div><dt>Publicaciones</dt><dd>{{ format(e.postsCount) }}</dd></div>
           <div><dt>Me gusta</dt><dd>{{ format(e.likesReceived) }}</dd></div>
           <div><dt>Comentarios</dt><dd>{{ format(e.commentsReceived) }}</dd></div>
