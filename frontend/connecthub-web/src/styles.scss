@@ -188,8 +188,33 @@ button { font: inherit; color: inherit; cursor: pointer; }
     justify-content: center;
     width: 2.875rem;
     padding: 0;
+  }
 
-    > span:not(.badge) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* Solo iconos: el texto sale al lado al apuntar o llegar con el teclado. */
+  .nav-item, .account button {
+    position: relative;
+
+    > span:not(.badge) {
+      position: absolute;
+      left: calc(100% + .75rem);
+      padding: .25rem .75rem;
+      border-radius: 8px;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-size: .9375rem;
+      font-weight: 550;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+
+      /* Cubre el hueco con el icono, para poder llevar el puntero hasta el texto. */
+      &::before { content: ''; position: absolute; inset: 0 100% 0 -.75rem; }
+    }
+    &:focus-visible > span:not(.badge) { opacity: 1; }
+    /* En pantallas táctiles el :hover se quedaría pegado después de tocar. */
+    @media (hover: hover) {
+      &:hover > span:not(.badge) { opacity: 1; pointer-events: auto; }
+    }
   }
 }
 
