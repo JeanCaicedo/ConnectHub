@@ -170,7 +170,8 @@ export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
     const next = this.page() + 1;
     this.loadingMore.set(true);
     this.fetch(next, data => {
-      this.posts.update(curr => [...curr, ...data.items]);
+      // Si se publicó algo mientras tanto, la página trae otra vez el último ya cargado.
+      this.posts.update(curr => [...curr, ...data.items.filter(p => !curr.some(c => c.id === p.id))]);
       this.page.set(next);
       this.loadingMore.set(false);
     });
