@@ -62,7 +62,8 @@ import { PostCommentsComponent } from '../features/feed/post-comments.component'
                 <button type="button" class="btn-ghost" appAutofocus (click)="confirming.set(false)">Cancelar</button>
                 <button type="button" class="btn-ghost danger" (click)="remove()">Sí, eliminar</button>
               } @else {
-                <button type="button" class="btn-ghost" aria-label="Eliminar publicación" (click)="confirming.set(true)">
+                <button type="button" class="btn-ghost" aria-label="Eliminar publicación"
+                        [appAutofocus]="confirming() === false" (click)="confirming.set(true)">
                   <app-icon name="trash" />
                 </button>
               }
@@ -113,7 +114,8 @@ export class PostCardComponent {
   auth = inject(AuthService);
 
   showComments = signal(false);
-  confirming = signal(false);
+  // null: aún no se ha pedido confirmar. Al pasar a false, el foco vuelve al botón de eliminar.
+  confirming = signal<boolean | null>(null);
   error = signal<string | null>(null);
 
   // Las imagenes se sirven desde el backend con ruta relativa (/uploads/...).

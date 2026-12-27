@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, input, output, signal } from '@angular/core';
+import { Component, Injector, OnInit, afterNextRender, inject, input, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -59,12 +59,12 @@ import { FullDatePipe, TimeAgoPipe } from '../../shared/time-ago.pipe';
           <div class="meta">
             <time [attr.datetime]="c.createdAt" [title]="c.createdAt | fullDate">{{ c.createdAt | timeAgo }}</time>
             @if (confirming() === c.id) {
-              <button type="button" appAutofocus (click)="confirming.set(null)">Cancelar</button>
+              <button type="button" appAutofocus (click)="closeConfirm(c.id)">Cancelar</button>
               <button type="button" class="danger" (click)="remove(c.id, c === root ? undefined : root.id)">Sí, eliminar</button>
             } @else {
-              @if (c === root) { <button type="button" (click)="replyingTo.set(c.id)">Responder</button> }
+              @if (c === root) { <button type="button" [id]="'responder-' + c.id" (click)="replyingTo.set(c.id)">Responder</button> }
               @if (c.userId === auth.currentUser()?.userId) {
-                <button type="button" (click)="confirming.set(c.id)">Eliminar</button>
+                <button type="button" [id]="'eliminar-' + c.id" (click)="confirming.set(c.id)">Eliminar</button>
               }
             }
           </div>
@@ -104,6 +104,7 @@ export class PostCommentsComponent implements OnInit {
 
   private commentService = inject(CommentService);
   private fb = inject(FormBuilder);
+  private injector = inject(Injector);
   auth = inject(AuthService);
   users = inject(UserService);
 
@@ -139,7 +140,20 @@ export class PostCommentsComponent implements OnInit {
   }
 
   cancelReply() {
+    this.returnFocus(`responder-${this.replyingTo()}`);
     this.replyingTo.set(null);
+  }
+
+  closeConfirm(commentId: number) {
+    this.returnFocus(`eliminar-${commentId}`);
+    this.confirming.set(null);
+  }
+
+  // Devuelve el foco al botón que abrió lo que se acaba de cerrar, salvo que ya esté en otro sitio.
+  private returnFocus(id: string) {
+    afterNextRender(() => {
+      if (document.activeElement === document.body) document.getElementById(id)?.focus();
+    }, { injector: this.injector });
   }
 
   submit() {
@@ -164,7 +178,7 @@ export class PostCommentsComponent implements OnInit {
           this.comments.update(list => [...list, created]);
         }
         this.form.reset();
-        this.replyingTo.set(null);
+        this.cancelReply();
         this.sending.set(false);
         this.emitCount();
       },
@@ -176,7 +190,7 @@ export class PostCommentsComponent implements OnInit {
   }
 
   remove(commentId: number, parentId?: number) {
-    this.confirming.set(null);
+    this.closeConfirm(commentId);
     this.error.set(null);
     this.commentService.delete(commentId).subscribe({
       next: () => {
