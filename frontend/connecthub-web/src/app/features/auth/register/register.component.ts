@@ -18,21 +18,21 @@ import { AuthFrameComponent } from '../auth-frame.component';
           <label for="username">Nombre de usuario</label>
           <input id="username" type="text" formControlName="username" autocomplete="username"
                  [attr.aria-invalid]="invalid('username')" aria-describedby="username-error" />
-          <p class="field-error" id="username-error">@if (invalid('username')) { Usa entre 3 y 50 caracteres. }</p>
+          <p class="field-error" aria-live="polite" id="username-error">@if (invalid('username')) { Usa entre 3 y 50 caracteres. }</p>
         </div>
 
         <div>
           <label for="email">Correo</label>
           <input id="email" type="email" formControlName="email" autocomplete="email"
                  [attr.aria-invalid]="invalid('email')" aria-describedby="email-error" />
-          <p class="field-error" id="email-error">@if (invalid('email')) { Escribe un correo válido, como nombre&#64;ejemplo.com. }</p>
+          <p class="field-error" aria-live="polite" id="email-error">@if (invalid('email')) { Escribe un correo válido, como nombre&#64;ejemplo.com. }</p>
         </div>
 
         <div>
           <label for="password">Contraseña</label>
           <input id="password" type="password" formControlName="password" autocomplete="new-password"
                  [attr.aria-invalid]="invalid('password')" aria-describedby="password-error" />
-          <p class="field-error" id="password-error">@if (invalid('password')) { Usa al menos 6 caracteres. }</p>
+          <p class="field-error" aria-live="polite" id="password-error">@if (invalid('password')) { Usa al menos 6 caracteres. }</p>
         </div>
 
         @if (error()) {
@@ -80,7 +80,7 @@ export class RegisterComponent {
     this.auth.register(this.form.getRawValue()).subscribe({
       next: () => this.router.navigate(['/feed']),
       error: (err) => {
-        this.error.set(err?.error?.message ?? 'Error al registrar');
+        this.error.set(err?.error?.message ?? 'No pudimos crear tu cuenta. Inténtalo de nuevo.');
         this.loading.set(false);
       }
     });

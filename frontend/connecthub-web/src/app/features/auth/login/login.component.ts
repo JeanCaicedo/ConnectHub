@@ -18,14 +18,14 @@ import { AuthFrameComponent } from '../auth-frame.component';
           <label for="email">Correo</label>
           <input id="email" type="email" formControlName="email" autocomplete="email"
                  [attr.aria-invalid]="invalid('email')" aria-describedby="email-error" />
-          <p class="field-error" id="email-error">@if (invalid('email')) { Escribe un correo válido, como nombre&#64;ejemplo.com. }</p>
+          <p class="field-error" aria-live="polite" id="email-error">@if (invalid('email')) { Escribe un correo válido, como nombre&#64;ejemplo.com. }</p>
         </div>
 
         <div>
           <label for="password">Contraseña</label>
           <input id="password" type="password" formControlName="password" autocomplete="current-password"
                  [attr.aria-invalid]="invalid('password')" aria-describedby="password-error" />
-          <p class="field-error" id="password-error">@if (invalid('password')) { La contraseña tiene al menos 6 caracteres. }</p>
+          <p class="field-error" aria-live="polite" id="password-error">@if (invalid('password')) { La contraseña tiene al menos 6 caracteres. }</p>
         </div>
 
         @if (error()) {
@@ -72,7 +72,7 @@ export class LoginComponent {
     this.auth.login(this.form.getRawValue()).subscribe({
       next: () => this.router.navigate(['/feed']),
       error: (err) => {
-        this.error.set(err?.error?.message ?? 'Error al iniciar sesión');
+        this.error.set(err?.error?.message ?? 'No pudimos iniciar tu sesión. Inténtalo de nuevo.');
         this.loading.set(false);
       }
     });

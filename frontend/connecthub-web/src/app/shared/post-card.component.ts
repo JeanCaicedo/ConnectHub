@@ -5,6 +5,7 @@ import { PostService } from '../core/services/post.service';
 import { AuthService } from '../core/services/auth.service';
 import { Post } from '../core/models/models';
 import { AvatarComponent } from './avatar.component';
+import { AutofocusDirective } from './autofocus.directive';
 import { IconComponent } from './icon.component';
 import { FullDatePipe, TimeAgoPipe } from './time-ago.pipe';
 import { PostCommentsComponent } from '../features/feed/post-comments.component';
@@ -12,7 +13,7 @@ import { PostCommentsComponent } from '../features/feed/post-comments.component'
 @Component({
   selector: 'app-post-card',
   standalone: true,
-  imports: [RouterLink, AvatarComponent, IconComponent, FullDatePipe, TimeAgoPipe, PostCommentsComponent],
+  imports: [RouterLink, AutofocusDirective, AvatarComponent, IconComponent, FullDatePipe, TimeAgoPipe, PostCommentsComponent],
   template: `
     <article>
       <a [routerLink]="['/profile', post().userId]" tabindex="-1" aria-hidden="true">
@@ -58,7 +59,7 @@ import { PostCommentsComponent } from '../features/feed/post-comments.component'
           @if (post().userId === auth.currentUser()?.userId) {
             <span class="own">
               @if (confirming()) {
-                <button type="button" class="btn-ghost" (click)="confirming.set(false)">Cancelar</button>
+                <button type="button" class="btn-ghost" appAutofocus (click)="confirming.set(false)">Cancelar</button>
                 <button type="button" class="btn-ghost danger" (click)="remove()">Sí, eliminar</button>
               } @else {
                 <button type="button" class="btn-ghost" aria-label="Eliminar publicación" (click)="confirming.set(true)">

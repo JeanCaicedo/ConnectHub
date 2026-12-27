@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -6,6 +6,7 @@ import { CommentService } from '../../core/services/comment.service';
 import { AuthService } from '../../core/services/auth.service';
 import { UserService } from '../../core/services/user.service';
 import { Comment } from '../../core/models/models';
+import { AutofocusDirective } from '../../shared/autofocus.directive';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { IconComponent } from '../../shared/icon.component';
 import { FullDatePipe, TimeAgoPipe } from '../../shared/time-ago.pipe';
@@ -13,7 +14,7 @@ import { FullDatePipe, TimeAgoPipe } from '../../shared/time-ago.pipe';
 @Component({
   selector: 'app-post-comments',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, NgTemplateOutlet, AvatarComponent, IconComponent, FullDatePipe, TimeAgoPipe],
+  imports: [ReactiveFormsModule, RouterLink, NgTemplateOutlet, AutofocusDirective, AvatarComponent, IconComponent, FullDatePipe, TimeAgoPipe],
   template: `
     @if (loading()) {
       <div class="skeleton" aria-hidden="true"></div>
@@ -58,10 +59,10 @@ import { FullDatePipe, TimeAgoPipe } from '../../shared/time-ago.pipe';
           <div class="meta">
             <time [attr.datetime]="c.createdAt" [title]="c.createdAt | fullDate">{{ c.createdAt | timeAgo }}</time>
             @if (confirming() === c.id) {
-              <button type="button" (click)="confirming.set(null)">Cancelar</button>
+              <button type="button" appAutofocus (click)="confirming.set(null)">Cancelar</button>
               <button type="button" class="danger" (click)="remove(c.id, c === root ? undefined : root.id)">Sí, eliminar</button>
             } @else {
-              @if (c === root) { <button type="button" (click)="startReply(c.id)">Responder</button> }
+              @if (c === root) { <button type="button" (click)="replyingTo.set(c.id)">Responder</button> }
               @if (c.userId === auth.currentUser()?.userId) {
                 <button type="button" (click)="confirming.set(c.id)">Eliminar</button>
               }
@@ -75,7 +76,7 @@ import { FullDatePipe, TimeAgoPipe } from '../../shared/time-ago.pipe';
       <form [formGroup]="form" (ngSubmit)="submit()" (keydown.escape)="cancelReply()">
         <app-avatar [name]="auth.currentUser()?.username ?? ''" [url]="users.me()?.avatarUrl" />
         <input
-          #field
+          [appAutofocus]="replyingTo() !== null"
           formControlName="content"
           autocomplete="off"
           maxlength="1000"
@@ -105,7 +106,6 @@ export class PostCommentsComponent implements OnInit {
   private fb = inject(FormBuilder);
   auth = inject(AuthService);
   users = inject(UserService);
-  private field = viewChild<ElementRef<HTMLInputElement>>('field');
 
   comments = signal<Comment[]>([]);
   loading = signal(true);
@@ -136,12 +136,6 @@ export class PostCommentsComponent implements OnInit {
         this.loading.set(false);
       }
     });
-  }
-
-  startReply(commentId: number) {
-    this.replyingTo.set(commentId);
-    // El campo aparece dentro del hilo: hay que esperar a que se pinte.
-    setTimeout(() => this.field()?.nativeElement.focus());
   }
 
   cancelReply() {
@@ -196,6 +190,8 @@ export class PostCommentsComponent implements OnInit {
         } else {
           // Borrar un raiz: se va con todas sus respuestas.
           this.comments.update(list => list.filter(c => c.id !== commentId));
+          // Si se le estaba respondiendo, el campo vuelve al final de la lista.
+          if (this.replyingTo() === commentId) this.replyingTo.set(null);
         }
         this.emitCount();
       },
