@@ -15,6 +15,7 @@ describe('timeAgo', () => {
     expect(at(2026, 11, 13, 0, 30)).toBe('ayer');
     // 29 horas antes, pero ya es el día anterior a ayer.
     expect(at(2026, 11, 12, 20, 0)).toBe('anteayer');
+    expect(at(2026, 11, 10, 9, 0)).toBe('hace 4 días');
   });
 
   it('desde una semana da la fecha, con el año solo si es otro', () => {

@@ -1,12 +1,14 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
 const relative = new Intl.RelativeTimeFormat('es', { numeric: 'auto', style: 'short' });
+// La forma corta de los días es "hace 4 d", que en español no se usa.
+const relativeDays = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
 const sameYear = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
 const otherYear = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' });
 const monthYear = new Intl.DateTimeFormat('es', { month: 'long', year: 'numeric' });
 const full = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23' });
 
-// "ahora", "hace 5 min", "hace 3 h", "ayer", "hace 4 d" y, desde una semana, "12 dic".
+// "ahora", "hace 5 min", "hace 3 h", "ayer", "hace 4 días" y, desde una semana, "12 dic".
 export function timeAgo(iso: string, now = new Date()): string {
   const date = new Date(iso);
   const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
@@ -17,11 +19,13 @@ export function timeAgo(iso: string, now = new Date()): string {
   // Días de calendario, para que "ayer" sea de verdad el día anterior.
   const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((midnight(now) - midnight(date)) / 86_400_000);
-  if (days < 7) return relative.format(-days, 'day');
+  if (days < 7) return relativeDays.format(-days, 'day');
   return (date.getFullYear() === now.getFullYear() ? sameYear : otherYear).format(date);
 }
 
-@Pipe({ name: 'timeAgo', standalone: true })
+// Impuro para que "hace 5 min" avance con la vista abierta: se recalcula en cada detección de
+// cambios, y los latidos de SignalR provocan una cada pocos segundos.
+@Pipe({ name: 'timeAgo', standalone: true, pure: false })
 export class TimeAgoPipe implements PipeTransform {
   transform = (iso: string) => timeAgo(iso);
 }
