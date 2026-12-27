@@ -1,8 +1,10 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Subscription, forkJoin } from 'rxjs';
 import { UserService } from '../../core/services/user.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Post, UserProfile } from '../../core/models/models';
+import { AutofocusDirective } from '../../shared/autofocus.directive';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { IconComponent } from '../../shared/icon.component';
 import { MonthYearPipe } from '../../shared/time-ago.pipe';
@@ -11,7 +13,7 @@ import { PostCardComponent } from '../../shared/post-card.component';
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [RouterLink, AvatarComponent, IconComponent, MonthYearPipe, PostCardComponent],
+  imports: [RouterLink, AutofocusDirective, AvatarComponent, IconComponent, MonthYearPipe, PostCardComponent],
   template: `
     @let p = profile();
     <div class="page">
@@ -55,7 +57,7 @@ import { PostCardComponent } from '../../shared/post-card.component';
         @if (editing()) {
           <form class="bio-edit" (submit)="$event.preventDefault(); saveBio(bioInput.value)">
             <label for="bio">Tu bio</label>
-            <textarea id="bio" #bioInput [value]="p.bio ?? ''" rows="3" maxlength="500"
+            <textarea id="bio" #bioInput appAutofocus [value]="p.bio ?? ''" rows="3" maxlength="500"
                       placeholder="A qué te dedicas, qué te interesa…"></textarea>
             <div>
               <button type="button" class="btn small outline" (click)="editing.set(false)">Cancelar</button>
@@ -87,6 +89,12 @@ import { PostCardComponent } from '../../shared/post-card.component';
             }
           </div>
         }
+      } @else if (failed()) {
+        <div class="empty">
+          <h2>No pudimos cargar este perfil</h2>
+          <p>Revisa tu conexión y vuelve a intentarlo.</p>
+          <button type="button" class="btn" (click)="load()">Reintentar</button>
+        </div>
       } @else {
         <div class="empty">
           <h2>No encontramos este perfil</h2>
@@ -108,12 +116,15 @@ export class ProfileComponent implements OnInit {
   loading = signal(true);
   error = signal<string | null>(null);
   editing = signal(false);
+  failed = signal(false);
+  private id = 0;
+  private request?: Subscription;
 
   ngOnInit() {
     // paramMap como observable: si navegas de un perfil a otro, recarga.
     this.route.paramMap.subscribe(params => {
-      const id = Number(params.get('id'));
-      this.load(id);
+      this.id = Number(params.get('id'));
+      this.load();
     });
   }
 
@@ -121,23 +132,27 @@ export class ProfileComponent implements OnInit {
     return this.profile()?.id === this.auth.currentUser()?.userId;
   }
 
-  private load(id: number) {
+  load() {
     this.loading.set(true);
     this.editing.set(false);
     this.error.set(null);
-    this.posts.set([]);
-    this.userService.getProfile(id).subscribe({
-      next: (p) => {
-        this.profile.set(p);
+    this.failed.set(false);
+    // Si el perfil anterior sigue en camino, no debe pisar a este.
+    this.request?.unsubscribe();
+    this.request = forkJoin({
+      profile: this.userService.getProfile(this.id),
+      posts: this.userService.getUserPosts(this.id)
+    }).subscribe({
+      next: ({ profile, posts }) => {
+        this.profile.set(profile);
+        this.posts.set(posts);
         this.loading.set(false);
       },
-      error: () => {
+      error: (err) => {
         this.profile.set(null);
+        this.failed.set(err.status !== 404);
         this.loading.set(false);
       }
-    });
-    this.userService.getUserPosts(id).subscribe({
-      next: (data) => this.posts.set(data)
     });
   }
 
@@ -171,11 +186,14 @@ export class ProfileComponent implements OnInit {
 
   onDeleted(id: number) {
     this.posts.update(curr => curr.filter(p => p.id !== id));
+    this.profile.update(curr => curr && { ...curr, postsCount: curr.postsCount - 1 });
   }
 
   onAvatarSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
+    // Sin esto, volver a elegir la misma foto después de un error no avisa.
+    input.value = '';
     if (!file) return;
 
     this.error.set(null);
