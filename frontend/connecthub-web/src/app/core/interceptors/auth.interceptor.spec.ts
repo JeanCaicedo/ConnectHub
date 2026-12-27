@@ -33,10 +33,11 @@ describe('authInterceptor', () => {
     expect(error).toHaveBeenCalled();
   }
 
-  it('ante un 401 cierra la sesión y va al login', () => {
+  it('ante un 401 cierra la sesión y va al login con la vista a la que volver', () => {
+    spyOnProperty(TestBed.inject(Router), 'url').and.returnValue('/search?q=mapas');
     responder401('/api/notifications');
     expect(auth.isLoggedIn).toBeFalse();
-    expect(navigate).toHaveBeenCalledWith(['/login']);
+    expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: { volver: '/search?q=mapas' } });
   });
 
   it('un 401 de /auth no cierra la sesión', () => {

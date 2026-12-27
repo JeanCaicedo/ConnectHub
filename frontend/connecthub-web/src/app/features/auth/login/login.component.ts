@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { AuthFrameComponent } from '../auth-frame.component';
 
@@ -12,7 +12,11 @@ import { AuthFrameComponent } from '../auth-frame.component';
     <app-auth-frame>
       <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()">
         <h1>Hola de nuevo</h1>
-        <p class="muted">Entra para seguir la conversación.</p>
+        @if (returnTo) {
+          <p class="notice" role="alert">Tu sesión venció. Entra de nuevo para volver a donde estabas.</p>
+        } @else {
+          <p class="muted">Entra para seguir la conversación.</p>
+        }
 
         <div>
           <label for="email">Correo</label>
@@ -46,6 +50,10 @@ export class LoginComponent {
   private auth = inject(AuthService);
   private router = inject(Router);
 
+  // Lo pone el interceptor cuando vence la sesión. Viene en la dirección, así que solo
+  // vale una ruta de la app: ni https://otro.sitio ni //otro.sitio.
+  returnTo = inject(ActivatedRoute).snapshot.queryParamMap.get('volver')?.match(/^\/[^/\\].*/)?.[0];
+
   loading = signal(false);
   error = signal<string | null>(null);
 
@@ -70,7 +78,7 @@ export class LoginComponent {
     this.error.set(null);
 
     this.auth.login(this.form.getRawValue()).subscribe({
-      next: () => this.router.navigate(['/feed']),
+      next: () => this.router.navigateByUrl(this.returnTo ?? '/feed'),
       error: (err) => {
         this.error.set(err?.error?.message ?? 'No pudimos iniciar tu sesión. Inténtalo de nuevo.');
         this.loading.set(false);

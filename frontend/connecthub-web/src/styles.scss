@@ -273,6 +273,9 @@ input:not([type='file']), textarea {
   font-size: .9375rem;
 }
 
+/* Aviso que no es un error. */
+.notice { padding: .625rem .875rem; border-radius: 12px; background: var(--own); }
+
 /* Vista vacía o con error: qué pasa y qué se puede hacer. */
 .empty {
   display: grid;
