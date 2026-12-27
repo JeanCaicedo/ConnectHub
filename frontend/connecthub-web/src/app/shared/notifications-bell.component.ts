@@ -21,7 +21,7 @@ import { FullDatePipe, TimeAgoPipe } from './time-ago.pipe';
     </button>
 
     @if (open()) {
-      <section class="panel" id="notificaciones" aria-labelledby="notificaciones-titulo" (keydown.escape)="close()">
+      <section class="panel" id="notificaciones" aria-labelledby="notificaciones-titulo">
         <div class="panel-head">
           <h2 id="notificaciones-titulo">Notificaciones</h2>
           <button class="btn-ghost" type="button" (click)="close()" aria-label="Cerrar notificaciones">
@@ -67,11 +67,13 @@ import { FullDatePipe, TimeAgoPipe } from './time-ago.pipe';
       }
     </div>
   `,
-  styleUrl: './notifications-bell.component.scss'
+  styleUrl: './notifications-bell.component.scss',
+  host: { '(document:click)': 'onDocumentClick($event)', '(keydown.escape)': 'open() && close()' }
 })
 export class NotificationsBellComponent implements OnInit, OnDestroy {
   notif = inject(NotificationService);
   private router = inject(Router);
+  private host: HTMLElement = inject(ElementRef).nativeElement;
 
   // En pantallas anchas el panel cabe al lado del contenido y arranca abierto;
   // en las demás se abre encima, a petición.
@@ -118,6 +120,11 @@ export class NotificationsBellComponent implements OnInit, OnDestroy {
   close() {
     this.open.set(false);
     this.trigger().nativeElement.focus();
+  }
+
+  // Abierto encima del contenido, se cierra al pulsar fuera (también al cambiar de vista).
+  onDocumentClick(event: Event) {
+    if (!this.wide.matches && !event.composedPath().includes(this.host)) this.open.set(false);
   }
 
   action(n: Notification): string {
