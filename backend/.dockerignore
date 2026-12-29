@@ -1,0 +1,7 @@
+**/bin
+**/obj
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/wwwroot/uploads/*/*
+ConnectHub.Tests
+!**/.gitkeep

@@ -5,7 +5,9 @@ import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { PostService } from '../../core/services/post.service';
 import { AuthService } from '../../core/services/auth.service';
+import { MAX_TEXT } from '../../core/services/demo.service';
 import { UserService } from '../../core/services/user.service';
+import { environment } from '../../../environments/environment';
 import { Post } from '../../core/models/models';
 import { PostCardComponent } from '../../shared/post-card.component';
 import { AvatarComponent } from '../../shared/avatar.component';
@@ -26,7 +28,7 @@ import { IconComponent } from '../../shared/icon.component';
             formControlName="content"
             aria-label="Nueva publicación"
             placeholder="Cuenta en qué andas. Los #hashtags se enlazan solos."
-            maxlength="1000"
+            [attr.maxlength]="maxText"
             rows="2"
           ></textarea>
 
@@ -38,12 +40,16 @@ import { IconComponent } from '../../shared/icon.component';
           }
 
           <div class="tools">
-            <label class="btn-ghost attach" title="JPG, PNG o WebP de hasta 5 MB">
-              <app-icon name="image" />Añadir foto
-              <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" (change)="onFileSelected($event)" />
-            </label>
+            @if (demo) {
+              <span class="count">Sin fotos en la demo</span>
+            } @else {
+              <label class="btn-ghost attach" title="JPG, PNG o WebP de hasta 5 MB">
+                <app-icon name="image" />Añadir foto
+                <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" (change)="onFileSelected($event)" />
+              </label>
+            }
             @if (form.controls.content.value.length > 0) {
-              <span class="count">{{ form.controls.content.value.length }}/1000</span>
+              <span class="count">{{ form.controls.content.value.length }}/{{ maxText }}</span>
             }
             <button type="submit" class="btn small" [disabled]="form.invalid || publishing()">
               {{ publishing() ? 'Publicando…' : 'Publicar' }}
@@ -104,6 +110,8 @@ import { IconComponent } from '../../shared/icon.component';
   styleUrl: './feed.component.scss'
 })
 export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
+  demo = environment.demo;
+  maxText = MAX_TEXT;
   private postService = inject(PostService);
   private fb = inject(FormBuilder);
   auth = inject(AuthService);
@@ -126,7 +134,7 @@ export class FeedComponent implements OnInit, AfterViewInit, OnDestroy {
   error = signal<string | null>(null);
 
   form = this.fb.nonNullable.group({
-    content: ['', [Validators.required, Validators.maxLength(1000)]]
+    content: ['', [Validators.required, Validators.maxLength(MAX_TEXT)]]
   });
 
   ngOnInit() {

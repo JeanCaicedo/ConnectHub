@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CommentService } from '../../core/services/comment.service';
 import { AuthService } from '../../core/services/auth.service';
+import { MAX_TEXT, demoReason } from '../../core/services/demo.service';
 import { UserService } from '../../core/services/user.service';
 import { Comment } from '../../core/models/models';
 import { AutofocusDirective } from '../../shared/autofocus.directive';
@@ -79,7 +80,7 @@ import { FullDatePipe, TimeAgoPipe } from '../../shared/time-ago.pipe';
           [appAutofocus]="replyingTo() !== null"
           formControlName="content"
           autocomplete="off"
-          maxlength="1000"
+          [attr.maxlength]="maxText"
           [placeholder]="replyingTo() ? 'Escribe una respuesta' : 'Escribe un comentario'"
           [attr.aria-label]="replyingTo() ? 'Responder' : 'Comentar'"
         />
@@ -102,6 +103,7 @@ export class PostCommentsComponent implements OnInit {
   // Avisamos al padre cuando cambia el conteo para que actualice su badge.
   countChanged = output<number>();
 
+  maxText = MAX_TEXT;
   private commentService = inject(CommentService);
   private fb = inject(FormBuilder);
   private injector = inject(Injector);
@@ -117,7 +119,7 @@ export class PostCommentsComponent implements OnInit {
   confirming = signal<number | null>(null);
 
   form = this.fb.nonNullable.group({
-    content: ['', [Validators.required, Validators.maxLength(1000)]]
+    content: ['', [Validators.required, Validators.maxLength(MAX_TEXT)]]
   });
 
   ngOnInit() {
@@ -182,9 +184,9 @@ export class PostCommentsComponent implements OnInit {
         this.sending.set(false);
         this.emitCount();
       },
-      error: () => {
+      error: (err) => {
         this.sending.set(false);
-        this.error.set('No se pudo enviar el comentario. Inténtalo de nuevo.');
+        this.error.set(demoReason(err) ?? 'No se pudo enviar el comentario. Inténtalo de nuevo.');
       }
     });
   }
@@ -209,7 +211,7 @@ export class PostCommentsComponent implements OnInit {
         }
         this.emitCount();
       },
-      error: () => this.error.set('No se pudo eliminar el comentario. Inténtalo de nuevo.')
+      error: (err) => this.error.set(demoReason(err) ?? 'No se pudo eliminar el comentario. Inténtalo de nuevo.')
     });
   }
 

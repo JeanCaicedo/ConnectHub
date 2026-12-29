@@ -1,5 +1,6 @@
 using System.Text;
 using ConnectHub.API.Data;
+using ConnectHub.API.Demo;
 using ConnectHub.API.Helpers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -40,9 +41,13 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// DbContext con SQL Server
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+// DbContext con SQL Server. La demo pública (Demo__Enabled=true) usa SQLite: ver Demo/DemoMode.cs.
+var demo = builder.Configuration.GetValue<bool>("Demo:Enabled");
+if (demo)
+    builder.AddDemoMode();
+else
+    builder.Services.AddDbContext<ApplicationDbContext>(options =>
+        options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // JWT helper
 builder.Services.AddScoped<JwtHelper>();
@@ -128,6 +133,7 @@ app.UseStaticFiles();
 
 // IMPORTANTE: CORS antes de Authentication
 app.UseCors("AllowAngular");
+if (demo) app.UseDemoMode();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -135,3 +141,6 @@ app.MapControllers();
 app.MapHub<ConnectHub.API.Hubs.NotificationHub>("/hubs/notifications");
 
 app.Run();
+
+// Para que las pruebas puedan arrancar la aplicación completa.
+public partial class Program;

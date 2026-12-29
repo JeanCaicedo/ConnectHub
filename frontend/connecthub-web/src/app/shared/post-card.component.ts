@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
 import { PostService } from '../core/services/post.service';
 import { AuthService } from '../core/services/auth.service';
+import { demoReason } from '../core/services/demo.service';
 import { Post } from '../core/models/models';
 import { AvatarComponent } from './avatar.component';
 import { AutofocusDirective } from './autofocus.directive';
@@ -167,7 +168,7 @@ export class PostCardComponent {
     this.error.set(null);
     this.postService.delete(id).subscribe({
       next: () => this.deleted.emit(id),
-      error: () => this.error.set('No se pudo eliminar la publicación. Inténtalo de nuevo.')
+      error: (err) => this.error.set(demoReason(err) ?? 'No se pudo eliminar la publicación. Inténtalo de nuevo.')
     });
   }
 }

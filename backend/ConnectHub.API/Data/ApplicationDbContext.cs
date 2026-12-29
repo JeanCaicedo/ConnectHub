@@ -30,6 +30,13 @@ public class ApplicationDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // SQL Server compara nombres y correos sin distinguir mayúsculas; a SQLite hay que pedírselo.
+        if (Database.IsSqlite())
+        {
+            modelBuilder.Entity<User>().Property(u => u.Username).UseCollation("NOCASE");
+            modelBuilder.Entity<User>().Property(u => u.Email).UseCollation("NOCASE");
+        }
+
         // Username y Email únicos
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Username)

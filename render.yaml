@@ -1,0 +1,41 @@
+# Demo pública en el plan gratuito de Render: el API en modo demo y la web como sitio estático.
+# Si Render cambia alguno de los nombres, hay que actualizar también Cors__AllowedOrigins__0
+# aquí y apiHost en frontend/connecthub-web/src/environments/environment.demo.ts.
+services:
+  - type: web
+    name: connecthub-jc-api
+    runtime: docker
+    plan: free
+    region: oregon
+    autoDeployTrigger: commit
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    buildFilter:
+      paths:
+        - backend/**
+    healthCheckPath: /health
+    envVars:
+      - key: Demo__Enabled
+        value: "true"
+      - key: Jwt__Key
+        generateValue: true
+      - key: Cors__AllowedOrigins__0
+        value: https://connecthub-jc.onrender.com
+      # Render termina el HTTPS en su proxy: así el API sabe que la petición original era segura.
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"
+
+  - type: web
+    name: connecthub-jc
+    runtime: static
+    autoDeployTrigger: commit
+    rootDir: frontend/connecthub-web
+    buildCommand: npm ci && npm run build -- --configuration production,demo
+    staticPublishPath: ./dist/connecthub-web/browser
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

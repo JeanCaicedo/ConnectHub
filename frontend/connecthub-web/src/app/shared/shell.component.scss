@@ -78,6 +78,9 @@ main {
   outline: none;
 }
 
+/* Mismo ancho y márgenes que .page. */
+app-demo-notice { max-width: 42rem; margin: 0 auto; padding: 1rem 1.25rem 0; }
+
 @media (min-width: 75rem) {
   main.with-panel { margin-right: var(--panel-width); }
 }
@@ -120,4 +123,5 @@ main {
     background: var(--rail);
   }
   main { margin-left: 0; min-height: 0; }
+  app-demo-notice { padding-inline: 1rem; }
 }

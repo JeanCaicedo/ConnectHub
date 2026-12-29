@@ -3,6 +3,7 @@
 // (ver fileReplacements en angular.json).
 export const environment = {
   production: true,
+  demo: false,
   // TODO: cambiar por el host real del API cuando exista un despliegue.
   apiHost: 'https://localhost:7088',
 };

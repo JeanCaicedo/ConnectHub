@@ -1,15 +1,17 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { HubConnection, HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
+import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { Observable, filter } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
+import { DemoService } from './demo.service';
 import { Notification } from '../models/models';
 
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
+  private demo = inject(DemoService);
   private apiUrl = `${environment.apiHost}/api/notifications`;
   private hubUrl = `${environment.apiHost}/hubs/notifications`;
 
@@ -24,6 +26,24 @@ export class NotificationService {
 
   constructor() {
     effect(() => this.syncUser(), { allowSignalWrites: true });
+    if (environment.demo) this.disconnectWhenHidden();
+  }
+
+  // Los latidos de SignalR cuentan como visitas: una pestaña olvidada mantendría despierto el
+  // servidor gratuito y gastaría sus horas del mes. Al volver a ella, se reconecta y se pone al día.
+  private disconnectWhenHidden() {
+    let timer: ReturnType<typeof setTimeout>;
+    document.addEventListener('visibilitychange', () => {
+      clearTimeout(timer);
+      if (document.hidden) {
+        timer = setTimeout(() => this.stopConnection(), 5 * 60_000);
+      } else if (this.auth.isLoggedIn && (this.connection?.state ?? HubConnectionState.Disconnected) === HubConnectionState.Disconnected) {
+        this.stopConnection();
+        this.demo.checkAgain();
+        this.load();
+        this.startConnection();
+      }
+    });
   }
 
   // Si cambió el usuario (cerró sesión o entró otro encima), cerramos el WebSocket
@@ -76,7 +96,11 @@ export class NotificationService {
       this.latest.set(n);
     });
 
-    connection.start().catch(err => console.error('SignalR error:', err));
+    // En la demo hay que esperar a que el API despierte; entretanto pudo cerrarse la sesión.
+    const started = environment.demo
+      ? this.demo.whenAwake().then(() => this.connection === connection ? connection.start() : undefined)
+      : connection.start();
+    started.catch(err => console.error('SignalR error:', err));
   }
 
   stopConnection() {

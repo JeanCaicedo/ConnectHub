@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
 import { UserService } from '../../core/services/user.service';
 import { AuthService } from '../../core/services/auth.service';
+import { environment } from '../../../environments/environment';
 import { Post, UserProfile } from '../../core/models/models';
 import { AutofocusDirective } from '../../shared/autofocus.directive';
 import { AvatarComponent } from '../../shared/avatar.component';
@@ -24,7 +25,7 @@ import { PostCardComponent } from '../../shared/post-card.component';
         <header>
           <div class="photo">
             <app-avatar [name]="p.username" [url]="p.avatarUrl" />
-            @if (isOwnProfile()) {
+            @if (isOwnProfile() && !demo) {
               <label title="Cambiar foto: JPG, PNG o WebP de hasta 5 MB">
                 <app-icon name="camera" /><span class="sr-only">Cambiar foto</span>
                 <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" (change)="onAvatarSelected($event)" />
@@ -47,7 +48,7 @@ import { PostCardComponent } from '../../shared/post-card.component';
               <app-icon [name]="p.isFollowedByCurrentUser ? 'check' : 'plus'" />
               {{ p.isFollowedByCurrentUser ? 'Siguiendo' : 'Seguir' }}
             </button>
-          } @else if (!editing()) {
+          } @else if (!editing() && !demo) {
             <button type="button" class="btn outline" (click)="editing.set(true)">
               <app-icon name="pencil" />{{ p.bio ? 'Editar bio' : 'Escribir bio' }}
             </button>
@@ -67,6 +68,7 @@ import { PostCardComponent } from '../../shared/post-card.component';
         } @else if (p.bio) {
           <p class="bio">{{ p.bio }}</p>
         }
+        @if (demo && isOwnProfile()) { <p class="muted">En la demo no se cambian la foto ni la bio.</p> }
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
         <p class="stats">
@@ -107,6 +109,7 @@ import { PostCardComponent } from '../../shared/post-card.component';
   styleUrl: './profile.component.scss'
 })
 export class ProfileComponent implements OnInit {
+  demo = environment.demo;
   private route = inject(ActivatedRoute);
   private userService = inject(UserService);
   auth = inject(AuthService);

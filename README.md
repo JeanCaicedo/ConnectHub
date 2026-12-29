@@ -2,6 +2,8 @@
 
 ConnectHub es una mini red social full-stack construida con ASP.NET Core 8, Angular 18 y SQL Server. Cubre el flujo de una app social real: autenticación, posts con imágenes, likes, comentarios anidados, follows, feed personalizado, notificaciones en tiempo real, dashboard de estadísticas, hashtags y búsqueda.
 
+**[Probar la demo](https://connecthub-jc.onrender.com)**: se entra con un clic y sin registrarse. La primera carga puede tardar cerca de un minuto. Más detalles en [Demo pública](#demo-pública).
+
 ![Feed con el panel de notificaciones en vivo](docs/feed.webp)
 
 | Comentarios | Dashboard | Tema oscuro |
@@ -9,6 +11,27 @@ ConnectHub es una mini red social full-stack construida con ASP.NET Core 8, Angu
 | ![Hilo de comentarios con respuestas](docs/comentarios.webp) | ![Dashboard de estadísticas](docs/dashboard.webp) | ![Feed en el tema oscuro](docs/tema-oscuro.webp) |
 
 Las capturas usan datos de prueba: las personas y las publicaciones son inventadas.
+
+## Demo pública
+
+La demo está en [connecthub-jc.onrender.com](https://connecthub-jc.onrender.com), en el plan gratuito de Render. El servidor se duerme cuando nadie lo usa, así que la primera carga puede tardar cerca de un minuto; la página avisa y continúa sola.
+
+Se entra con un botón, como Nora o como Tomás. Para ver las notificaciones en tiempo real, abre una ventana normal con una cuenta y otra de incógnito con la otra.
+
+Es el mismo código, con el modo demo activado por la variable de entorno `Demo__Enabled=true`. Cambia lo siguiente:
+
+- Usa SQLite en un archivo temporal en lugar de SQL Server, sin migraciones. Todas las personas y publicaciones son inventadas.
+- Los datos vuelven al estado inicial cada vez que el servidor arranca y cada dos horas si sigue despierto.
+- Las cuentas de prueba son compartidas: no hay registro, ni subida de imágenes, ni edición de la bio, y las publicaciones y los comentarios iniciales no se pueden borrar.
+- Los textos tienen hasta 280 caracteres y no admiten enlaces. Hay límites de peticiones por dirección IP.
+
+El servicio está descrito en [`render.yaml`](render.yaml). Para probar el API de la demo en tu equipo, con Docker:
+
+```bash
+docker build -t connecthub-demo backend
+docker run --rm -p 8080:8080 -e Demo__Enabled=true -e Jwt__Key=una-clave-secreta-de-al-menos-32-caracteres connecthub-demo
+# http://localhost:8080/api/posts
+```
 
 ## Características
 
@@ -32,7 +55,7 @@ Las capturas usan datos de prueba: las personas y las publicaciones son inventad
 |-------|------------|
 | Frontend | Angular 18 (standalone components, signals, nuevo control flow), TypeScript, ng2-charts, @microsoft/signalr |
 | Backend | ASP.NET Core Web API (.NET 8), Entity Framework Core 8 (Code First) |
-| Base de datos | SQL Server |
+| Base de datos | SQL Server (SQLite en la demo) |
 | Auth | JWT Bearer, BCrypt |
 | Tiempo real | SignalR |
 | Tests | xUnit (backend), Jasmine/Karma (frontend) |
@@ -50,6 +73,7 @@ backend/ConnectHub.API/
   Hubs/          hubs de SignalR
   Helpers/       utilidades (JWT, parseo de hashtags)
   Migrations/    migraciones de EF Core
+  Demo/          modo demo: datos inventados, límites y restauración
 
 frontend/connecthub-web/src/app/
   core/          singletons: services, guards, interceptors, models
@@ -129,7 +153,7 @@ Las pruebas del backend usan SQLite en memoria, así que no necesitan SQL Server
 
 `.github/workflows/ci.yml` compila y prueba el backend y el frontend en cada push y pull request a `main`.
 
-El proyecto no está desplegado. `.github/workflows/deploy.yml` está preparado para llevar el API a Azure App Service y la web a Azure Static Web Apps, pero **no se ha probado**. Se ejecuta manualmente y antes hay que:
+La demo se publica en Render con cada cambio en `main`. La versión completa, con SQL Server, no está desplegada: `.github/workflows/deploy.yml` está preparado para llevar el API a Azure App Service y la web a Azure Static Web Apps, pero **no se ha probado**. Se ejecuta manualmente y antes hay que:
 
 - Crear los secretos `AZURE_WEBAPP_PUBLISH_PROFILE` y `AZURE_STATIC_WEB_APPS_API_TOKEN`, y poner el nombre real del App Service en el workflow.
 - Definir en el App Service las variables `Jwt__Key`, `ConnectionStrings__DefaultConnection` y `Cors__AllowedOrigins__0` (la dirección de la web).

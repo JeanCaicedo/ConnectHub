@@ -3,7 +3,9 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AuthService } from '../core/services/auth.service';
 import { ThemeService } from '../core/services/theme.service';
 import { UserService } from '../core/services/user.service';
+import { environment } from '../../environments/environment';
 import { AvatarComponent } from './avatar.component';
+import { DemoNoticeComponent } from './demo-notice.component';
 import { IconComponent } from './icon.component';
 import { LogoComponent } from './logo.component';
 import { NotificationsBellComponent } from './notifications-bell.component';
@@ -14,7 +16,7 @@ import { NotificationsBellComponent } from './notifications-bell.component';
   standalone: true,
   imports: [
     RouterOutlet, RouterLink, RouterLinkActive,
-    AvatarComponent, IconComponent, LogoComponent, NotificationsBellComponent
+    AvatarComponent, DemoNoticeComponent, IconComponent, LogoComponent, NotificationsBellComponent
   ],
   template: `
     <a class="skip" href="#contenido" (click)="$event.preventDefault(); content.focus()">Saltar al contenido</a>
@@ -54,6 +56,7 @@ import { NotificationsBellComponent } from './notifications-bell.component';
     </header>
 
     <main #content id="contenido" tabindex="-1" [class.with-panel]="bell.open()">
+      @if (demo) { <app-demo-notice /> }
       <router-outlet />
     </main>
   `,
@@ -61,6 +64,7 @@ import { NotificationsBellComponent } from './notifications-bell.component';
 })
 export class ShellComponent implements OnInit {
   private auth = inject(AuthService);
+  demo = environment.demo;
   theme = inject(ThemeService);
   users = inject(UserService);
   private router = inject(Router);

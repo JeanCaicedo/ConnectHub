@@ -9,4 +9,4 @@ npm run build    # genera dist/connecthub-web
 npm test         # pruebas con Karma y Jasmine, necesita Chrome
 ```
 
-La dirección del API está en `src/environments/environment.development.ts` (la usa `npm start`) y en `src/environments/environment.ts` (la usa `npm run build`).
+La dirección del API está en `src/environments/environment.development.ts` (la usa `npm start`) y en `src/environments/environment.ts` (la usa `npm run build`). La demo pública se compila con `npm run build -- --configuration production,demo` y usa `src/environments/environment.demo.ts`.
