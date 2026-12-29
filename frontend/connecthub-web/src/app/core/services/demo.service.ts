@@ -42,7 +42,7 @@ export class DemoService {
   }
 
   private ping(): Promise<boolean> {
-    return fetch(`${environment.apiHost}/health`, { cache: 'no-store', signal: AbortSignal.timeout(20_000) })
+    return fetch(`${environment.apiHost}/status`, { cache: 'no-store', signal: AbortSignal.timeout(20_000) })
       .then(res => res.ok, () => false);
   }
 }

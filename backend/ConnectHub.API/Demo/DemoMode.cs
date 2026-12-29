@@ -47,11 +47,13 @@ public static class DemoMode
         });
     }
 
-    // Va después de UseCors: así el navegador también puede leer los rechazos y /health.
+    // Va después de UseCors: así el navegador también puede leer los rechazos y /status.
     public static void UseDemoMode(this WebApplication app)
     {
         app.UseRateLimiter();
         app.MapGet("/health", () => "ok");
+        // La página usa esta: Brave bloquea cualquier onrender.com/health.
+        app.MapGet("/status", () => "ok");
 
         // Antes de abrir el puerto: cuando el API responde, los datos ya están.
         using var scope = app.Services.CreateScope();
