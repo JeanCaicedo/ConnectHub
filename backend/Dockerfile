@@ -1,5 +1,5 @@
 # Imagen del API. La usa la demo pública en Render (ver render.yaml en la raíz).
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY global.json ./
 COPY ConnectHub.API/ConnectHub.API.csproj ConnectHub.API/
@@ -9,7 +9,7 @@ COPY ConnectHub.API/ ConnectHub.API/
 RUN dotnet publish ConnectHub.API/ConnectHub.API.csproj -c Release -o /app --no-restore \
     -r linux-x64 --self-contained false -p:PublishReadyToRun=true
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build --chown=app /app .
 USER app

@@ -54,7 +54,7 @@ docker run --rm -p 8080:8080 -e Demo__Enabled=true -e Jwt__Key=una-clave-secreta
 | Capa | Tecnología |
 |-------|------------|
 | Frontend | Angular 18 (standalone components, signals, nuevo control flow), TypeScript, ng2-charts, @microsoft/signalr |
-| Backend | ASP.NET Core Web API (.NET 8), Entity Framework Core 8 (Code First) |
+| Backend | ASP.NET Core Web API (.NET 10), Entity Framework Core 10 (Code First) |
 | Base de datos | SQL Server (SQLite en la demo) |
 | Auth | JWT Bearer, BCrypt |
 | Tiempo real | SignalR |
@@ -113,14 +113,14 @@ La autenticación usa `Authorization: Bearer <jwt>`. El hub de SignalR se sirve 
 
 ## Puesta en marcha
 
-Requisitos previos: SDK de .NET 8 (8.0.422 o posterior), la herramienta `dotnet-ef`, Node.js 20+ y SQL Server (Express sirve). Ver [SETUP.md](./SETUP.md) para la guía detallada, incluida la cadena de conexión.
+Requisitos previos: SDK de .NET 10, la herramienta `dotnet-ef`, Node.js 20+ y SQL Server (Express sirve). Ver [SETUP.md](./SETUP.md) para la guía detallada, incluida la cadena de conexión.
 
 ```bash
 # Backend
 cd backend/ConnectHub.API
 
 # Solo la primera vez
-dotnet tool install --global dotnet-ef --version "8.*"
+dotnet tool install --global dotnet-ef --version "10.*"
 dotnet dev-certs https --trust
 dotnet user-secrets set "Jwt:Key" "una-clave-secreta-de-al-menos-32-caracteres"
 dotnet ef database update

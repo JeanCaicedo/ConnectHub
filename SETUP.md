@@ -8,7 +8,7 @@ Guía para poner en marcha este proyecto después de clonarlo. El código y las 
 
 | Herramienta | Versión | Para comprobarla |
 |---|---|---|
-| SDK de .NET | 8.0.422 o posterior de la serie 8.0 (lo fija `backend/global.json`) | `dotnet --list-sdks` |
+| SDK de .NET | 10.0.100 o posterior de la serie 10.0 (lo fija `backend/global.json`) | `dotnet --list-sdks` |
 | Node.js | 20 o superior | `node --version` |
 | SQL Server | Express o LocalDB sirven | |
 
@@ -17,7 +17,7 @@ Guía para poner en marcha este proyecto después de clonarlo. El código y las 
 Instala también la herramienta de Entity Framework, una sola vez por equipo:
 
 ```bash
-dotnet tool install --global dotnet-ef --version "8.*"
+dotnet tool install --global dotnet-ef --version "10.*"
 ```
 
 No hace falta instalar Angular CLI de forma global: viene con las dependencias del frontend.
@@ -153,7 +153,7 @@ Las del frontend usan Chrome. Si tienes otro navegador basado en Chromium, indic
 → Estás en la carpeta incorrecta. `cd` al directorio que contiene `ConnectHub.API.csproj`.
 
 **"A compatible .NET SDK was not found"**
-→ Tu SDK no cumple lo que pide `backend/global.json`. Instala la última versión 8.0.x desde https://dotnet.microsoft.com/download/dotnet/8.0.
+→ Tu SDK no cumple lo que pide `backend/global.json`. Instala la última versión 10.0.x desde https://dotnet.microsoft.com/download/dotnet/10.0.
 
 **El frontend no llama al backend**
 → Comprueba que arrancaste el API con `--launch-profile https` y que `apiHost` en `src/environments/environment.development.ts` coincide con la dirección que muestra la consola. Si el navegador rechaza el certificado, ejecuta `dotnet dev-certs https --trust` y reinícialo.
